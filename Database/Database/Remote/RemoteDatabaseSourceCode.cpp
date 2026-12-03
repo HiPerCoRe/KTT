@@ -27,7 +27,7 @@ namespace
 
 using json = nlohmann::json;
 
-// The server's limits for PUT /source/{fingerprint}/code (endpoints.md). Sizes are UTF-8 bytes.
+// The server's limits for PUT /kernel/{source_fingerprint}/code (endpoints.md). Sizes are UTF-8 bytes.
 constexpr size_t MinDefinitions = 1;
 constexpr size_t MaxDefinitions = 32;
 constexpr size_t MaxSourceBytes = 1024 * 1024;
@@ -187,7 +187,7 @@ bool RemoteDatabase::SaveSourceCode(const size_t sourceFingerprint, const std::v
         }
 
         // The code is immutable on the server, so a repeated PUT is safe: it answers 200 and changes nothing.
-        CallRemote(*m_Client, Operation, "PUT", "/source/" + wire::FingerprintToString(sourceFingerprint) + "/code", &body,
+        CallRemote(*m_Client, Operation, "PUT", "/kernel/" + wire::FingerprintToString(sourceFingerprint) + "/code", &body,
             false, &status);
     });
 
@@ -195,20 +195,20 @@ bool RemoteDatabase::SaveSourceCode(const size_t sourceFingerprint, const std::v
 }
 
 void UploadMissingSourceCode(const RemoteDatabase &database, const SourceCodeProvider &provider,
-    const size_t sourceFingerprint, const std::optional<bool> sourceHasCode)
+    const size_t sourceFingerprint, const std::optional<bool> kernelHasCode)
 {
     if (!provider)
         return;
 
-    const std::string source = "source " + wire::FingerprintToString(sourceFingerprint);
-    if (!sourceHasCode.has_value())
+    const std::string kernel = "kernel " + wire::FingerprintToString(sourceFingerprint);
+    if (!kernelHasCode.has_value())
     {
         Logger::LogWarning("RemoteDatabase::SaveResults: the results were saved, but the response does not say whether "
-            "the server has the code of " + source + ", so it is not uploaded");
+            "the server has the code of " + kernel + ", so it is not uploaded");
         return;
     }
 
-    if (*sourceHasCode)
+    if (*kernelHasCode)
         return;
 
     try
@@ -217,22 +217,22 @@ void UploadMissingSourceCode(const RemoteDatabase &database, const SourceCodePro
 
         if (!definitions.has_value())
         {
-            Logger::LogInfo("RemoteDatabase::SaveResults: the server has no code for " + source
+            Logger::LogInfo("RemoteDatabase::SaveResults: the server has no code for " + kernel
                 + ", and the source-code provider has none to upload");
             return;
         }
 
         if (database.SaveSourceCode(sourceFingerprint, *definitions))
-            Logger::LogInfo("RemoteDatabase::SaveResults: uploaded the code of " + source);
+            Logger::LogInfo("RemoteDatabase::SaveResults: uploaded the code of " + kernel);
     }
     catch (const std::exception &error)
     {
-        Logger::LogWarning("RemoteDatabase::SaveResults: the results were saved, but uploading the code of " + source
+        Logger::LogWarning("RemoteDatabase::SaveResults: the results were saved, but uploading the code of " + kernel
             + " failed: " + error.what());
     }
     catch (...)
     {
-        Logger::LogWarning("RemoteDatabase::SaveResults: the results were saved, but uploading the code of " + source
+        Logger::LogWarning("RemoteDatabase::SaveResults: the results were saved, but uploading the code of " + kernel
             + " failed with an unknown exception");
     }
 }

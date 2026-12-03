@@ -24,14 +24,16 @@ struct TunerInfo
 
 /** @struct TuningSpaceInfo
  * The fingerprints and names of a tuning space (TuningSpaceInfo in ktt_db.json). The fingerprints are sent as decimal
- * strings (FingerprintToString).
+ * strings (FingerprintToString). benchmark_name is null when empty (the server requires it on a save, which
+ * ValidateTuningInfoForSave has already checked, and ignores it on lookups); kernel_name and space_name are null when unset.
  */
 struct TuningSpaceInfo
 {
     size_t sourceFingerprint{};
     size_t parameterFingerprint{};
     size_t spaceFingerprint{};
-    std::optional<std::string> sourceName;
+    std::optional<std::string> kernelName;
+    std::string benchmarkName;
     std::optional<std::string> spaceName;
 
     static TuningSpaceInfo From(const db::TuningSpaceInfo &space);

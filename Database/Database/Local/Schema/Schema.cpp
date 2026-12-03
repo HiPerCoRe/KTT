@@ -7,8 +7,33 @@
 namespace ktt::db
 {
 
+// True when the database was written with the schema before benchmarks, whose kernels were stored in tuning_source.
+static bool HasPreBenchmarkSchema(sqlite3* connection)
+{
+    sqlite3_stmt* statement = nullptr;
+
+    if (sqlite3_prepare_v2(connection, "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'tuning_source'", -1,
+            &statement, nullptr) != SQLITE_OK)
+    {
+        sqlite3_finalize(statement);
+        return false;
+    }
+
+    const bool found = sqlite3_step(statement) == SQLITE_ROW;
+    sqlite3_finalize(statement);
+    return found;
+}
+
 void Schema::CreateIfNotExists(sqlite3* connection)
 {
+    // Older schema versions are not migrated. This one is recognised because creating the new tables next to it
+    // would otherwise fail with a less helpful message.
+    if (HasPreBenchmarkSchema(connection))
+    {
+        throw std::runtime_error("The database was written with an older schema version (it has the table tuning_source "
+            "and no tuning_benchmark), which is not supported; delete the file and let KTT recreate it");
+    }
+
     const auto createSchemaSQL = R"(
 CREATE TABLE IF NOT EXISTS compute_api
 (
@@ -70,25 +95,44 @@ CREATE TABLE IF NOT EXISTS tuner
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tuner_name_version ON tuner (name, version);
 
-CREATE TABLE IF NOT EXISTS tuning_source
+CREATE TABLE IF NOT EXISTS tuning_benchmark
+(
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT    NOT NULL UNIQUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS tuning_input
+(
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    benchmark_id INTEGER NOT NULL REFERENCES tuning_benchmark (id),
+    value        TEXT    NOT NULL,
+    description  TEXT,
+    created_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (benchmark_id, value)
+);
+
+CREATE TABLE IF NOT EXISTS tuning_kernel
 (
     id                 INTEGER PRIMARY KEY AUTOINCREMENT,
     source_fingerprint TEXT    NOT NULL,
     name               TEXT,
+    benchmark_id       INTEGER NOT NULL REFERENCES tuning_benchmark (id),
     created_at         TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
-CREATE UNIQUE INDEX IF NOT EXISTS idx_tuning_source_fingerprints ON tuning_source (source_fingerprint);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tuning_kernel_fingerprints ON tuning_kernel (source_fingerprint);
+CREATE INDEX IF NOT EXISTS idx_tuning_kernel_benchmark_id ON tuning_kernel (benchmark_id);
 
 CREATE TABLE IF NOT EXISTS tuning_space
 (
     id                    INTEGER PRIMARY KEY AUTOINCREMENT,
-    source_id             INTEGER NOT NULL REFERENCES tuning_source (id),
+    kernel_id             INTEGER NOT NULL REFERENCES tuning_kernel (id),
     parameter_fingerprint TEXT    NOT NULL,
     space_fingerprint     TEXT    NOT NULL,
     name                  TEXT,
     created_at            TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
-CREATE UNIQUE INDEX IF NOT EXISTS idx_tuning_space_fingerprints ON tuning_space (space_fingerprint, parameter_fingerprint, source_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tuning_space_fingerprints ON tuning_space (space_fingerprint, parameter_fingerprint, kernel_id);
 
 CREATE TABLE IF NOT EXISTS tuning_run
 (
@@ -99,10 +143,11 @@ CREATE TABLE IF NOT EXISTS tuning_run
     tuner_id         INTEGER NOT NULL REFERENCES tuner (id),
     output_format_id INTEGER NOT NULL REFERENCES output_format (id),
     time_unit        TEXT    NOT NULL CHECK (time_unit IN ('nanoseconds', 'microseconds', 'milliseconds', 'seconds')),
-    created_at       TIMESTAMP     DEFAULT CURRENT_TIMESTAMP,
-    input_data       TEXT
+    input_id         INTEGER REFERENCES tuning_input (id),
+    created_at       TIMESTAMP     DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_tuning_run_space_id ON tuning_run (space_id);
+CREATE INDEX IF NOT EXISTS idx_tuning_run_input_id ON tuning_run (input_id);
 CREATE INDEX IF NOT EXISTS idx_tuning_run_guid ON tuning_run (guid);
 
 CREATE TABLE IF NOT EXISTS tuning_result

@@ -18,7 +18,7 @@
 #include <Database/Remote/Utility/RemoteInternal.h>
 #include <Database/Remote/Utility/Wire/Result.h>
 #include <Database/Remote/Utility/Wire/Run.h>
-#include <Database/Remote/Utility/Wire/Source.h>
+#include <Database/Remote/Utility/Wire/KernelStats.h>
 #include <Database/Remote/Utility/Wire/Space.h>
 #include <Database/Utility/DataDirectory.h>
 #include <Database/Utility/TuningInfoValidation.h>
@@ -129,7 +129,7 @@ void RemoteDatabase::SaveResults(const TuningInfo &source, std::vector<KernelRes
     const SaveOptions options) const
 {
     static const std::string Operation = "RemoteDatabase::SaveResults";
-    ValidateTuningInfo(source);
+    ValidateTuningInfoForSave(source);
 
     const auto response = TranslateRemote(Operation, *m_Client, [&]
     {
@@ -140,7 +140,7 @@ void RemoteDatabase::SaveResults(const TuningInfo &source, std::vector<KernelRes
         return CallRemote(*m_Client, Operation, "POST", "/run", &body, false)->get<wire::SaveRunResponse>();
     });
 
-    UploadMissingSourceCode(*this, m_SourceCodeProvider, source.spaceInfo.sourceFingerprint, response.sourceHasCode);
+    UploadMissingSourceCode(*this, m_SourceCodeProvider, source.spaceInfo.sourceFingerprint, response.kernelHasCode);
 }
 
 std::vector<KernelResult> RemoteDatabase::SimpleGetBestResults(const TuningInfo &source, const uint32_t limit) const
@@ -156,7 +156,7 @@ std::vector<KernelResult> RemoteDatabase::SimpleGetBestResults(const TuningInfo 
     return TranslateRemote(Operation, *m_Client, [&]() -> std::vector<KernelResult>
     {
         const json body = wire::BestResultsRequest{wire::TuningInfo::From(source), limit};
-        // The endpoint answers an unknown source or space with an empty list, so a 404 is an error here.
+        // The endpoint answers an unknown kernel or space with an empty list, so a 404 is an error here.
         const auto response = CallRemote(*m_Client, Operation, "POST", "/result/best", &body, false);
         return ToKernelResults(response->get<wire::ResultList>());
     });
@@ -173,8 +173,8 @@ std::vector<KernelResult> RemoteDatabase::GetBestResults(const GetBestResultsQue
 
     return TranslateRemote(Operation, *m_Client, [&]() -> std::vector<KernelResult>
     {
-        const std::string sourcePath = "/source/" + wire::FingerprintToString(query.source.sourceFingerprint);
-        const auto space = CallRemote(*m_Client, Operation, "GET", sourcePath + "/space?parameter_fingerprint="
+        const std::string kernelPath = "/kernel/" + wire::FingerprintToString(query.source.sourceFingerprint);
+        const auto space = CallRemote(*m_Client, Operation, "GET", kernelPath + "/space?parameter_fingerprint="
             + wire::FingerprintToString(query.source.parameterFingerprint) + "&space_fingerprint="
             + wire::FingerprintToString(query.source.spaceFingerprint), nullptr, true);
 
@@ -182,7 +182,7 @@ std::vector<KernelResult> RemoteDatabase::GetBestResults(const GetBestResultsQue
             return {};
 
         const std::string spacePath =
-            sourcePath + "/space/" + std::to_string(space->get<wire::FindSpaceResponse>().spaceId);
+            kernelPath + "/space/" + std::to_string(space->get<wire::FindSpaceResponse>().spaceId);
 
         // Offset paging shifts when a run becomes visible meanwhile, so a run can come back on a later page.
         std::set<uuid> seenRuns;
@@ -255,19 +255,19 @@ std::vector<KernelResult> RemoteDatabase::GetBestResults(const GetBestResultsQue
     });
 }
 
-std::optional<SourceStats> RemoteDatabase::GetStatsForSource(const size_t sourceFingerprint) const
+std::optional<KernelStats> RemoteDatabase::GetStatsForKernel(const size_t sourceFingerprint) const
 {
-    static const std::string Operation = "RemoteDatabase::GetStatsForSource";
+    static const std::string Operation = "RemoteDatabase::GetStatsForKernel";
 
-    return TranslateRemote(Operation, *m_Client, [&]() -> std::optional<SourceStats>
+    return TranslateRemote(Operation, *m_Client, [&]() -> std::optional<KernelStats>
     {
         const auto response = CallRemote(*m_Client, Operation, "GET",
-            "/source/" + wire::FingerprintToString(sourceFingerprint) + "/stats", nullptr, true);
+            "/kernel/" + wire::FingerprintToString(sourceFingerprint) + "/stats", nullptr, true);
 
         if (!response)
             return std::nullopt;
 
-        return response->get<wire::SourceStatsResponse>().ToSourceStats();
+        return response->get<wire::KernelStatsResponse>().ToKernelStats();
     });
 }
 

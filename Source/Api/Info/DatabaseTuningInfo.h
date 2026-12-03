@@ -39,34 +39,37 @@ struct TunerInfo
 };
 
 /** @struct TuningSpaceInfo
- * Contains fingerprints (checksums) that uniquely identify tuning parameters, source code, and the tuning space.
+ * Contains fingerprints (checksums) that uniquely identify tuning parameters, source code, and the tuning space, together
+ * with the names under which the kernel and the space are stored.
  * Used for validation and to detect if tuning configurations have changed between executions.
  */
 struct TuningSpaceInfo
 {
     size_t parameterFingerprint{}; ///< Hash/fingerprint of tuning parameters
-    size_t sourceFingerprint{}; ///< Hash/fingerprint of kernel source code
+    size_t sourceFingerprint{}; ///< Hash/fingerprint of kernel source code; identifies the kernel in the database
     size_t spaceFingerprint{}; ///< Hash/fingerprint of the entire tuning space configuration
-    std::optional<std::string> sourceName{}; ///< Optional human-readable name for the source. Only applied when the source is first created; an existing source keeps its name.
+    std::string benchmarkName{}; ///< Name of the benchmark that groups the kernel with its versions for other compute APIs (e.g. "CoulombSum3d"). Required when saving (SaveResults throws when it is empty); ignored by lookups, where it may be empty. Only applied when the kernel is first created; an existing kernel stays under its benchmark.
+    std::optional<std::string> kernelName{}; ///< Optional human-readable name for the kernel. Only applied when the kernel is first created; an existing kernel keeps its name. When none is given, the kernel is named after its compute API (e.g. "CUDA", "OpenCL").
     std::optional<std::string> spaceName{}; ///< Optional human-readable name for the tuning space. Only applied when the space is first created; an existing space keeps its name.
 };
 
 /** @struct TuningInfo
- * Data transfer object that aggregates all information about tuning source and tuning space for which results were
- * saved to the database. Combines device characteristics, input data, and tuning space fingerprints.
+ * Data transfer object that aggregates all information about the tuned kernel and tuning space for which results were
+ * saved to the database. Combines device characteristics, input data, tuning space fingerprints and the benchmark,
+ * kernel and space names.
  */
 struct TuningInfo
 {
     DeviceInfo device{}; ///< Information about the compute device used for tuning
     TunerInfo tuner{}; ///< Tuner that produced the results
     std::optional<std::string> inputData{}; ///< Optional input data configuration (e.g., dataset identifier)
-    TuningSpaceInfo spaceInfo{}; ///< Fingerprints identifying the tuning space
+    TuningSpaceInfo spaceInfo{}; ///< Fingerprints and names identifying the kernel and its tuning space
 };
 
 /** @struct SourceDefinition
  * One kernel definition's name and source code, as returned by Tuner::GetKernelSources. A kernel's source fingerprint
- * (TuningSpaceInfo::sourceFingerprint) is computed from the sources of its definitions in order; the names are not
- * part of it.
+ * (TuningSpaceInfo::sourceFingerprint), which identifies the kernel in the database, is computed from the sources of its
+ * definitions in order; the names are not part of it.
  */
 struct SourceDefinition
 {

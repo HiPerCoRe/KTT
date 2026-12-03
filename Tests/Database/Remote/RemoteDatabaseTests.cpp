@@ -70,9 +70,9 @@ TEST_CASE("RemoteDatabase talks to the host fixed at build time", "[Database][Re
     REQUIRE(host.back() != '/');
 
     const auto http = std::make_shared<ktt::db::test::FakeHttpClient>();
-    http->EnqueueResponse(404, R"({"error":"source not found"})");
+    http->EnqueueResponse(404, R"({"error":"kernel not found"})");
     const RemoteDatabase db("kttak-test", {}, http);
-    static_cast<void>(db.GetStatsForSource(42));
+    static_cast<void>(db.GetStatsForKernel(42));
 
     const auto requests = http->Requests();
     REQUIRE(requests.size() == 1);

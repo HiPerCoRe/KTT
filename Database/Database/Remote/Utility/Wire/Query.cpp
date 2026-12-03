@@ -8,9 +8,9 @@ namespace ktt::db::wire
 namespace
 {
 
-// The groups read besides the core fields: run (id, input data, and the format and time unit of the payload), device
-// and source.
-const std::string SelectGroups = "run,device,source";
+// The groups read besides the core fields: run (id, and the format and time unit of the payload), device, kernel and
+// input (null for a run without input data).
+const std::string SelectGroups = "run,device,kernel,input";
 
 uint64_t DurationFromJson(const json &source, const char *key)
 {
@@ -43,9 +43,9 @@ db::ResultQueryItem ResultQueryItem::ToResultQueryItem(const bool includeResult)
     item.totalDuration = totalDuration;
     item.configuration = configuration;
     item.runId = UuidGenerator::ToString(run.id);
-    item.inputData = run.inputData;
+    item.inputData = inputValue;
     item.device = device.ToDeviceInfo();
-    item.sourceFingerprint = FingerprintToString(source.fingerprint);
+    item.sourceFingerprint = FingerprintToString(kernel.fingerprint);
 
     if (includeResult)
     {
@@ -74,12 +74,11 @@ void to_json(json &target, const ResultQueryRequest &request)
 void from_json(const json &source, ResultQueryRun &run)
 {
     run.id = UuidGenerator::Parse(source.at("id").get<std::string>());
-    run.inputData = OptionalFromJson<std::string>(source, "input_data");
     run.outputFormat = OutputFormatFromString(source.at("output_format").get<std::string>());
     run.timeUnit = TimeUnitFromName(source.at("time_unit").get<std::string>());
 }
 
-void from_json(const json &source, ResultQuerySource &group)
+void from_json(const json &source, ResultQueryKernel &group)
 {
     group.fingerprint = FingerprintFromString(source.at("fingerprint").get<std::string>());
 }
@@ -91,7 +90,8 @@ void from_json(const json &source, ResultQueryItem &item)
     item.configuration = ConfigurationFromJson(source.at("configuration"));
     item.run = source.at("run").get<ResultQueryRun>();
     item.device = source.at("device").get<DeviceInfo>();
-    item.source = source.at("source").get<ResultQuerySource>();
+    item.kernel = source.at("kernel").get<ResultQueryKernel>();
+    item.inputValue = InputValueFromJson(source, "input");
     item.result = OptionalFromJson<json>(source, "result");
 }
 

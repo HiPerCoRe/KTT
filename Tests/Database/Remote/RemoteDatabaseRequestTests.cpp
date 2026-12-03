@@ -42,8 +42,8 @@ const std::string ApiKey = "kttak-secret-test-key";
 const std::string BaseUrl = RemoteDatabase::GetHost();
 const std::string AppUrl = BaseUrl + "/ktt-db/app";
 
-const std::string SaveRunResponse = R"({"run_id":"0193a1f2-7c4e-7b3a-9d21-5e8f0c6a4b17","source_id":1,"space_id":2,)"
-    R"("result_count":2,"realm_ids":["00000000-0000-4000-8000-000000000001"],"source_has_code":true})";
+const std::string SaveRunResponse = R"({"run_id":"0193a1f2-7c4e-7b3a-9d21-5e8f0c6a4b17","kernel_id":1,"space_id":2,)"
+    R"("result_count":2,"realm_ids":["00000000-0000-4000-8000-000000000001"],"kernel_has_code":true})";
 
 struct Fixture
 {
@@ -100,7 +100,8 @@ json DeviceJson(const std::string &name = "Test CPU")
 json RunJson(const std::string &id, const std::optional<std::string> &inputData = std::nullopt,
     const json &device = DeviceJson())
 {
-    return json{{"run_id", id}, {"input_data", inputData ? json(*inputData) : json(nullptr)}, {"device", device},
+    return json{{"run_id", id}, {"input_data", inputData ? json(*inputData) : json(nullptr)},
+        {"device", device},
         {"tuner", {{"name", "KTT"}, {"version", "2.3.1"}}}, {"output_format", "json"},
         {"time_unit", "milliseconds"}, {"created_at", "2026-11-06T10:00:00Z"}};
 }
@@ -125,8 +126,8 @@ std::string RunPage(const std::vector<std::string> &ids)
     return json{{"runs", runs}}.dump();
 }
 
-const std::string SpaceFound = R"({"space_id":31,"source_id":14})";
-const std::string SpacePath = AppUrl + "/source/222/space/31";
+const std::string SpaceFound = R"({"space_id":31,"kernel_id":14})";
+const std::string SpacePath = AppUrl + "/kernel/222/space/31";
 
 std::vector<ktt::Nanoseconds> Durations(const std::vector<ktt::KernelResult> &results)
 {
@@ -200,7 +201,8 @@ TEST_CASE("SaveResults posts the run with a UUIDv7 id and the documented body", 
 
     const json &info = body.at("tuning_info");
     REQUIRE(info.at("space_info") == json{{"source_fingerprint", "222"}, {"parameter_fingerprint", "111"},
-        {"space_fingerprint", "333"}, {"source_name", nullptr}, {"space_name", nullptr}});
+        {"space_fingerprint", "333"}, {"kernel_name", nullptr}, {"benchmark_name", "Test benchmark"},
+        {"space_name", nullptr}});
     REQUIRE(info.at("device") == DeviceJson());
     REQUIRE(info.at("tuner").at("name") == "KTT");
     REQUIRE(info.at("tuner").at("version").is_string());
@@ -234,7 +236,8 @@ TEST_CASE("SaveResults sends the names, the input data and a full device", "[Dat
     const auto db = fixture.MakeDatabase();
 
     auto info = MakeTuningInfo();
-    info.spaceInfo.sourceName = "coulomb_sum_3d";
+    info.spaceInfo.kernelName = "coulomb_sum_3d";
+    info.spaceInfo.benchmarkName = "CoulombSum3d";
     info.spaceInfo.spaceName = "default";
     info.spaceInfo.sourceFingerprint = 14695981039346656037ULL;
     info.inputData = "atoms=4096";
@@ -253,7 +256,8 @@ TEST_CASE("SaveResults sends the names, the input data and a full device", "[Dat
     const json body = Body(fixture.Requests().at(0));
     const json &spaceInfo = body.at("tuning_info").at("space_info");
     REQUIRE(spaceInfo.at("source_fingerprint") == "14695981039346656037");
-    REQUIRE(spaceInfo.at("source_name") == "coulomb_sum_3d");
+    REQUIRE(spaceInfo.at("kernel_name") == "coulomb_sum_3d");
+    REQUIRE(spaceInfo.at("benchmark_name") == "CoulombSum3d");
     REQUIRE(spaceInfo.at("space_name") == "default");
     REQUIRE(body.at("tuning_info").at("input_data") == "atoms=4096");
     REQUIRE(body.at("tuning_info").at("device") == json{{"name", "NVIDIA GeForce RTX 3090"}, {"vendor", "NVIDIA"},
@@ -299,6 +303,33 @@ TEST_CASE("SaveResults validates the TuningInfo before any request", "[Database]
     REQUIRE_THROWS_AS(db.SaveResults(info, {}), ktt::KttException);
     REQUIRE_THROWS_AS(db.SimpleGetBestResults(info), ktt::KttException);
     REQUIRE(fixture.Requests().empty());
+}
+
+TEST_CASE("SaveResults rejects an empty benchmark name before any request", "[Database][Remote]")
+{
+    Fixture fixture;
+    const auto db = fixture.MakeDatabase();
+    auto info = MakeTuningInfo();
+    info.spaceInfo.benchmarkName.clear();
+
+    REQUIRE_THROWS_WITH(db.SaveResults(info, {}), Catch::Matchers::Contains("benchmarkName"));
+    REQUIRE(fixture.Requests().empty());
+}
+
+TEST_CASE("SimpleGetBestResults sends a null benchmark name when it is empty", "[Database][Remote]")
+{
+    Fixture fixture;
+    const auto db = fixture.MakeDatabase();
+    auto info = MakeTuningInfo();
+    info.spaceInfo.benchmarkName.clear();
+
+    fixture.http->EnqueueResponse(200, R"({"results":[]})");
+    REQUIRE(db.SimpleGetBestResults(info).empty());
+
+    const auto requests = fixture.Requests();
+    REQUIRE(requests.size() == 1);
+    REQUIRE(requests[0].url == AppUrl + "/result/best");
+    REQUIRE(Body(requests[0]).at("tuning_info").at("space_info").at("benchmark_name").is_null());
 }
 
 TEST_CASE("SaveResults resends the same run id after a timeout and a 503", "[Database][Remote]")
@@ -376,8 +407,8 @@ TEST_CASE("The API key never appears in exception messages", "[Database][Remote]
     const std::vector<std::string> texts{
         ExceptionText([&db] { db.SaveResults(MakeTuningInfo(), {}); }),
         ExceptionText([&db] { db.SimpleGetBestResults(MakeTuningInfo()); }),
-        ExceptionText([&db] { db.GetStatsForSource(222); }),
-        ExceptionText([&db] { db.GetStatsForSource(222); })};
+        ExceptionText([&db] { db.GetStatsForKernel(222); }),
+        ExceptionText([&db] { db.GetStatsForKernel(222); })};
 
     for (const auto &text : texts)
     {
@@ -388,7 +419,7 @@ TEST_CASE("The API key never appears in exception messages", "[Database][Remote]
 
     REQUIRE(texts[0].find("HTTP 401") != std::string::npos);
     REQUIRE(texts[1].find("HTTP 500") != std::string::npos);
-    REQUIRE(texts[2].find("RemoteDatabase::GetStatsForSource") != std::string::npos);
+    REQUIRE(texts[2].find("RemoteDatabase::GetStatsForKernel") != std::string::npos);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -408,7 +439,7 @@ TEST_CASE("SimpleGetBestResults posts the tuning info and the limit", "[Database
     fixture.http->EnqueueResponse(200, list.dump());
 
     auto info = MakeTuningInfo();
-    info.spaceInfo.sourceName = "ignored by the server";
+    info.spaceInfo.kernelName = "ignored by the server";
     const auto results = db.SimpleGetBestResults(info, 7);
 
     const auto requests = fixture.Requests();
@@ -455,7 +486,7 @@ TEST_CASE("SimpleGetBestResults maps error responses to exceptions", "[Database]
     Fixture fixture;
     const auto db = fixture.MakeDatabase(3);
 
-    // The endpoint answers an unknown source or space with an empty list, so a 404 means a wrong URL.
+    // The endpoint answers an unknown kernel or space with an empty list, so a 404 means a wrong URL.
     fixture.http->EnqueueResponse(200, R"({"results":[]})");
     REQUIRE(db.SimpleGetBestResults(MakeTuningInfo()).empty());
     fixture.http->EnqueueResponse(404, R"({"error":"not found"})");
@@ -507,7 +538,7 @@ TEST_CASE("GetBestResults returns nothing for an unknown space", "[Database][Rem
     REQUIRE(requests.size() == 1);
     REQUIRE(requests[0].method == "GET");
     REQUIRE(requests[0].url
-        == AppUrl + "/source/14695981039346656037/space?parameter_fingerprint=111&space_fingerprint=333");
+        == AppUrl + "/kernel/14695981039346656037/space?parameter_fingerprint=111&space_fingerprint=333");
     RequireCommonHeaders(requests[0], false);
     REQUIRE(requests[0].body.empty());
 }
@@ -536,11 +567,11 @@ TEST_CASE("A 404 is not found only with a ktt-db error body", "[Database][Remote
         REQUIRE(ExceptionText([&db, &query] { db.GetBestResults(query); }).find("HTTP 404") != std::string::npos);
 
         fixture.http->EnqueueResponse(404, body);
-        REQUIRE(ExceptionText([&db] { db.GetStatsForSource(222); }).find("HTTP 404") != std::string::npos);
+        REQUIRE(ExceptionText([&db] { db.GetStatsForKernel(222); }).find("HTTP 404") != std::string::npos);
     }
 
-    fixture.http->EnqueueResponse(404, R"({"error":"source not found"})");
-    REQUIRE_FALSE(db.GetStatsForSource(222).has_value());
+    fixture.http->EnqueueResponse(404, R"({"error":"kernel not found"})");
+    REQUIRE_FALSE(db.GetStatsForKernel(222).has_value());
 }
 
 TEST_CASE("GetBestResults pages through the runs", "[Database][Remote]")
@@ -799,36 +830,42 @@ TEST_CASE("GetBestResults merges the pages by kernel duration and trims to the l
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// GetStatsForSource (R4.4)
+// GetStatsForKernel (R4.4)
 
-TEST_CASE("GetStatsForSource maps the counts and 404", "[Database][Remote]")
+TEST_CASE("GetStatsForKernel maps the counts and 404", "[Database][Remote]")
 {
     Fixture fixture;
     const auto db = fixture.MakeDatabase();
 
-    fixture.http->EnqueueResponse(200, R"({"space_count":3,"device_count":2,"run_count":41,"result_count":20992})");
-    const auto stats = db.GetStatsForSource(14695981039346656037ULL);
+    fixture.http->EnqueueResponse(200, R"({"space_count":3,"device_count":2,"run_count":41,"result_count":20992,)"
+        R"("benchmark_name":"CoulombSum3d","kernel_name":"CUDA"})");
+    const auto stats = db.GetStatsForKernel(14695981039346656037ULL);
 
     REQUIRE(stats.has_value());
     REQUIRE(stats->spaceCount == 3);
     REQUIRE(stats->deviceCount == 2);
     REQUIRE(stats->runCount == 41);
     REQUIRE(stats->resultCount == 20992);
-    REQUIRE_FALSE(stats->name.has_value());
+    REQUIRE(stats->name == "CUDA");
+    REQUIRE(stats->benchmarkName == "CoulombSum3d");
 
     const auto requests = fixture.Requests();
     REQUIRE(requests[0].method == "GET");
-    REQUIRE(requests[0].url == AppUrl + "/source/14695981039346656037/stats");
+    REQUIRE(requests[0].url == AppUrl + "/kernel/14695981039346656037/stats");
     RequireCommonHeaders(requests[0], false);
 
-    fixture.http->EnqueueResponse(404, R"({"error":"source not found"})");
-    REQUIRE_FALSE(db.GetStatsForSource(222).has_value());
+    fixture.http->EnqueueResponse(200, R"({"space_count":1,"device_count":1,"run_count":1,"result_count":1,)"
+        R"("benchmark_name":"CoulombSum3d","kernel_name":null})");
+    REQUIRE_FALSE(db.GetStatsForKernel(222).value().name.has_value());
+
+    fixture.http->EnqueueResponse(404, R"({"error":"kernel not found"})");
+    REQUIRE_FALSE(db.GetStatsForKernel(222).has_value());
 
     fixture.http->EnqueueResponse(200, R"({"space_count":-1,"device_count":2,"run_count":41,"result_count":0})");
-    REQUIRE_THROWS_AS(db.GetStatsForSource(222), ktt::KttException);
+    REQUIRE_THROWS_AS(db.GetStatsForKernel(222), ktt::KttException);
 
     fixture.http->EnqueueResponse(200, R"({"space_count":1})");
-    REQUIRE_THROWS_AS(db.GetStatsForSource(222), ktt::KttException);
+    REQUIRE_THROWS_AS(db.GetStatsForKernel(222), ktt::KttException);
 }
 
 #endif // KTT_REMOTE_DATABASE

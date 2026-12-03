@@ -78,6 +78,19 @@ OutputFormat GetWireFormat(const OutputFormat format)
     return OutputFormat::JSON;
 }
 
+std::optional<std::string> InputValueFromJson(const json &object, const char *key)
+{
+    const auto input = object.find(key);
+
+    if (input == object.end() || input->is_null())
+        return std::nullopt;
+
+    if (!input->is_object())
+        throw KttException(std::string("\"") + key + "\" in the response is not an object");
+
+    return input->at("value").get<std::string>();
+}
+
 std::string OutputFormatToString(const OutputFormat format)
 {
     return format == OutputFormat::JSON_T4 ? "json_t4" : "json";

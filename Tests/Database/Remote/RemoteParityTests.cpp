@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <ostream>
@@ -115,8 +116,8 @@ ktt::db::TuningInfo WithDevice(ktt::db::DeviceInfo device, const std::optional<s
     return info;
 }
 
-// One source (222) with two spaces, five devices (two of them CUDA-compatible with an RTX 3090), runs with and without
-// input data, saved in both formats and in three time units; a second source (999) with one run.
+// One kernel (222) with two spaces, five devices (two of them CUDA-compatible with an RTX 3090), runs with and without
+// input data, saved in both formats and in three time units; a second kernel (999) with one run.
 void SaveScenario(const Pair &pair)
 {
     const auto cpu = MakeTuningInfo();
@@ -150,12 +151,12 @@ void SaveScenario(const Pair &pair)
     // A run without results still counts.
     pair.Save(cpu, {});
 
-    // Another space of the same source.
+    // Another space of the same kernel.
     auto otherSpace = cpu;
     otherSpace.spaceInfo.spaceFingerprint = 444;
     pair.Save(otherSpace, {MakeResult("cpu", 64, 5 * Millisecond)});
 
-    // Another source.
+    // Another kernel.
     auto otherSource = cpu;
     otherSource.spaceInfo.sourceFingerprint = 999;
     pair.Save(otherSource, {MakeResult("other", 64, 1 * Millisecond), MakeResult("other", 32, 2 * Millisecond)});
@@ -183,7 +184,7 @@ TEST_CASE("Remote and local SimpleGetBestResults agree", "[Database][Remote][Par
         }
     }
 
-    // An unknown source and an unknown space give nothing on both.
+    // An unknown kernel and an unknown space give nothing on both.
     auto unknown = MakeTuningInfo();
     unknown.spaceInfo.sourceFingerprint = 12345;
     REQUIRE(pair.remote.SimpleGetBestResults(unknown).empty());
@@ -272,7 +273,7 @@ TEST_CASE("Remote and local GetBestResults agree across several pages of runs", 
         == 481 * Millisecond);
 }
 
-TEST_CASE("Remote and local GetStatsForSource agree, except for the name", "[Database][Remote][Parity]")
+TEST_CASE("Remote and local GetStatsForKernel agree, names included", "[Database][Remote][Parity]")
 {
     const Pair pair;
     SaveScenario(pair);
@@ -280,8 +281,8 @@ TEST_CASE("Remote and local GetStatsForSource agree, except for the name", "[Dat
     for (const size_t fingerprint : {size_t{222}, size_t{999}, size_t{12345}})
     {
         CAPTURE(fingerprint);
-        const auto local = pair.local.GetStatsForSource(fingerprint);
-        const auto remote = pair.remote.GetStatsForSource(fingerprint);
+        const auto local = pair.local.GetStatsForKernel(fingerprint);
+        const auto remote = pair.remote.GetStatsForKernel(fingerprint);
 
         REQUIRE(local.has_value() == remote.has_value());
 
@@ -292,14 +293,18 @@ TEST_CASE("Remote and local GetStatsForSource agree, except for the name", "[Dat
         REQUIRE(remote->deviceCount == local->deviceCount);
         REQUIRE(remote->runCount == local->runCount);
         REQUIRE(remote->resultCount == local->resultCount);
-        REQUIRE_FALSE(remote->name.has_value());
+        REQUIRE(remote->name == local->name);
+        REQUIRE(remote->benchmarkName == local->benchmarkName);
     }
 
-    const auto stats = pair.remote.GetStatsForSource(222);
+    const auto stats = pair.remote.GetStatsForKernel(222);
     REQUIRE(stats->spaceCount == 2);
     REQUIRE(stats->deviceCount == 5);
     REQUIRE(stats->runCount == 7);
     REQUIRE(stats->resultCount == 8);
+    REQUIRE(stats->benchmarkName == "Test benchmark");
+    // No kernel name is given, so the kernel is named after the compute API of its first run (C++).
+    REQUIRE(stats->name == "C++");
 }
 
 TEST_CASE("Remote and local reject the same invalid input", "[Database][Remote][Parity]")
@@ -315,6 +320,82 @@ TEST_CASE("Remote and local reject the same invalid input", "[Database][Remote][
     }
 
     REQUIRE(pair.server->RequestCount() == 0);
+}
+
+TEST_CASE("Remote and local reject an empty benchmark name", "[Database][Remote][Parity]")
+{
+    const Pair pair;
+    auto info = MakeTuningInfo();
+    info.spaceInfo.benchmarkName.clear();
+
+    for (const IDatabase *db : pair.Both())
+        REQUIRE_THROWS_AS(db->SaveResults(info, {MakeResult("kernel", 64, 1 * Millisecond)}), ktt::KttException);
+
+    REQUIRE(pair.server->RequestCount() == 0);
+    REQUIRE(pair.server->RunCount() == 0);
+}
+
+TEST_CASE("Remote and local look up results with an empty benchmark name", "[Database][Remote][Parity]")
+{
+    const Pair pair;
+
+    for (const IDatabase *db : pair.Both())
+        db->SaveResults(MakeTuningInfo(), {MakeResult("fast", 64, 2 * Millisecond), MakeResult("slow", 32, 5 * Millisecond)});
+
+    auto lookup = MakeTuningInfo();
+    lookup.spaceInfo.benchmarkName.clear();
+    const ktt::db::GetBestResultsQuery query{lookup.spaceInfo, std::nullopt, std::nullopt, 10};
+
+    for (const IDatabase *db : pair.Both())
+    {
+        const auto simple = db->SimpleGetBestResults(lookup);
+        REQUIRE(simple.size() == 2);
+        REQUIRE(simple[0].GetKernelName() == "fast");
+
+        const auto best = db->GetBestResults(query);
+        REQUIRE(best.size() == 2);
+        REQUIRE(best[0].GetKernelName() == "fast");
+    }
+}
+
+TEST_CASE("Remote and local keep the benchmark and share inputs like the server", "[Database][Remote][Parity]")
+{
+    const Pair pair;
+
+    // A C++ kernel, then an OpenCL kernel of the same benchmark with the same input, then the C++ kernel again with
+    // another benchmark name, which is ignored.
+    auto cpp = MakeTuningInfo();
+    cpp.spaceInfo.benchmarkName = "CoulombSum3d";
+    cpp.inputData = "atoms=4096";
+    pair.Save(cpp, {MakeResult("cpp", 64, 3 * Millisecond)});
+
+    auto openCl = WithDevice(OpenClDevice(), "atoms=4096");
+    openCl.spaceInfo.sourceFingerprint = 999;
+    openCl.spaceInfo.benchmarkName = "CoulombSum3d";
+    pair.Save(openCl, {MakeResult("opencl", 64, 2 * Millisecond)});
+
+    auto renamed = cpp;
+    renamed.spaceInfo.benchmarkName = "Ignored";
+    pair.Save(renamed, {MakeResult("cpp", 32, 4 * Millisecond)});
+
+    for (const size_t fingerprint : {size_t{222}, size_t{999}})
+    {
+        CAPTURE(fingerprint);
+        const auto local = pair.local.GetStatsForKernel(fingerprint);
+        const auto remote = pair.remote.GetStatsForKernel(fingerprint);
+        REQUIRE(local->benchmarkName == "CoulombSum3d");
+        REQUIRE(remote->benchmarkName == "CoulombSum3d");
+        REQUIRE(remote->name == local->name);
+    }
+
+    REQUIRE(pair.local.GetStatsForKernel(999)->name == "OpenCL");
+
+    // The input predicate sees the input's value on both sides.
+    const ktt::db::GetBestResultsQuery query{cpp.spaceInfo, std::nullopt,
+        std::function<bool(const std::string &)>([](const std::string &input) { return input == "atoms=4096"; }), 10};
+
+    for (const IDatabase *db : pair.Both())
+        REQUIRE(db->GetBestResults(query).size() == 2);
 }
 
 #endif // KTT_REMOTE_DATABASE && KTT_DATABASE

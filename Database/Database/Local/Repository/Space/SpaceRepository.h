@@ -9,12 +9,12 @@ namespace ktt::db
 {
 
 /** @struct Space
- * Represents a kernel parameter search space linked to a source.
+ * Represents a kernel parameter search space linked to a kernel.
  */
 struct Space
 {
     std::optional<size_t> id; ///< Unique database identifier.
-    size_t sourceId; ///< Reference to tuning_source.
+    size_t kernelId; ///< Reference to tuning_kernel.
     size_t parameterFingerprint; ///< Hash of parameter configuration.
     size_t spaceFingerprint; ///< Hash of search space definition.
     std::optional<std::string> name; ///< Optional human-readable name, set only when the space is first created.
@@ -22,13 +22,13 @@ struct Space
 
 /** @class SpaceRepository
  * Data access layer for tuning search spaces in the database.
- * Manages tuning spaces that represent parameter configurations linked to kernel sources.
+ * Manages tuning spaces that represent parameter configurations linked to kernels.
  */
 class SpaceRepository
 {
 public:
     /** @fn static std::optional<Space> GetSpace(sqlite3* connection, Space space)
-     * Retrieves a space from the database by its fingerprints and source.
+     * Retrieves a space from the database by its fingerprints and kernel.
      * @param connection SQLite database connection.
      * @param space Space information to search for (id field is ignored).
      * @return Optional Space with populated id field, or std::nullopt if not found.

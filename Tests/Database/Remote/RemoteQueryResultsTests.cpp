@@ -85,8 +85,9 @@ json CudaDevice()
         {"extensions", nullptr}, {"cuda_compute_capability_major", 8}, {"cuda_compute_capability_minor", 6}};
 }
 
-// One item of a ResultQueryResponse, as the application API sends it with $select=run,device,source[,result]: the
-// payload serialized in the given format and in the time unit of its run.
+// One item of a ResultQueryResponse, as the application API sends it with $select=run,device,kernel,input[,result]:
+// the payload serialized in the given format and in the time unit of its run. A null inputData gives a null input
+// group.
 json QueryItem(const ktt::KernelResult &result, const ktt::OutputFormat format, const ktt::TimeUnit unit,
     const std::string &runId, const json &inputData, const json &device, const std::string &sourceFingerprint,
     const bool withResult = true)
@@ -99,10 +100,12 @@ json QueryItem(const ktt::KernelResult &result, const ktt::OutputFormat format, 
     json item{{"id", 99121}, {"duration", result.GetKernelDuration()}, {"total_duration", result.GetTotalDuration()},
         {"configuration", configuration},
         {"run",
-            {{"id", runId}, {"input_data", inputData},
+            {{"id", runId},
                 {"output_format", format == ktt::OutputFormat::JSON_T4 ? "json_t4" : "json"},
                 {"time_unit", ktt::db::TimeUnitToName(unit)}, {"created_at", "2026-11-06T10:12:00Z"}}},
-        {"device", device}, {"source", {{"id", 14}, {"fingerprint", sourceFingerprint}}}};
+        {"device", device}, {"kernel", {{"id", 14}, {"fingerprint", sourceFingerprint}}},
+        {"input", inputData.is_null() ? json(nullptr)
+                                      : json{{"id", 5}, {"value", inputData}, {"description", nullptr}}}};
 
     if (withResult)
     {
@@ -159,7 +162,7 @@ TEST_CASE("QueryResults posts the options and reads the items with their payload
     const ktt::db::TimeUnitGuard active(ktt::TimeUnit::Nanoseconds);
 
     ResultQuery query;
-    query.filter = "run/input_data eq 'it''s' and device/name eq 'Grafick\xC3\xA1 karta' and duration lt 100000";
+    query.filter = "input/value eq 'it''s' and device/name eq 'Grafick\xC3\xA1 karta' and duration lt 100000";
     query.orderBy = "configuration/block_size desc, duration asc";
     query.top = 10;
     query.skip = 20;
@@ -171,7 +174,7 @@ TEST_CASE("QueryResults posts the options and reads the items with their payload
     // The body matches ResultQueryRequest exactly: no "$", no count or distinct, and the filter unchanged.
     REQUIRE(json::parse(requests[0].body) == json{{"filter", query.filter},
         {"orderby", "configuration/block_size desc, duration asc"}, {"top", 10}, {"skip", 20},
-        {"select", "run,device,source,result"}});
+        {"select", "run,device,kernel,input,result"}});
 
     REQUIRE(items.size() == 2);
 
@@ -231,7 +234,7 @@ TEST_CASE("QueryResults without the payload selects no result group", "[Database
         fixture.http->EnqueueResponse(200, Page({}));
         REQUIRE(db.QueryResults({}).empty());
         REQUIRE(json::parse(fixture.http->Requests().at(0).body) == json{{"filter", ""}, {"orderby", "duration asc"},
-            {"top", 50}, {"skip", 0}, {"select", "run,device,source,result"}});
+            {"top", 50}, {"skip", 0}, {"select", "run,device,kernel,input,result"}});
     }
 
     SECTION("includeResult false")
@@ -242,7 +245,7 @@ TEST_CASE("QueryResults without the payload selects no result group", "[Database
         query.includeResult = false;
         const auto items = db.QueryResults(query);
 
-        REQUIRE(json::parse(fixture.http->Requests().at(0).body).at("select") == "run,device,source");
+        REQUIRE(json::parse(fixture.http->Requests().at(0).body).at("select") == "run,device,kernel,input");
         REQUIRE(items.size() == 1);
         REQUIRE_FALSE(items[0].result.has_value());
         // The promoted fields are filled without the payload.
@@ -391,8 +394,11 @@ TEST_CASE("QueryResults rejects malformed responses", "[Database][Remote]")
         {"an invalid run id", [](json &page) { page["items"][0]["run"]["id"] = "not-a-uuid"; }},
         {"no device group", [](json &page) { page["items"][0].erase("device"); }},
         {"an unknown compute API", [](json &page) { page["items"][0]["device"]["compute_api"] = "metal"; }},
-        {"an invalid fingerprint", [](json &page) { page["items"][0]["source"]["fingerprint"] = "-1"; }},
-        {"a numeric fingerprint", [](json &page) { page["items"][0]["source"]["fingerprint"] = 222; }},
+        {"an invalid fingerprint", [](json &page) { page["items"][0]["kernel"]["fingerprint"] = "-1"; }},
+        {"a numeric fingerprint", [](json &page) { page["items"][0]["kernel"]["fingerprint"] = 222; }},
+        {"no kernel group", [](json &page) { page["items"][0].erase("kernel"); }},
+        {"an input group that is not an object", [](json &page) { page["items"][0]["input"] = "atoms=4096"; }},
+        {"an input group without a value", [](json &page) { page["items"][0]["input"] = json{{"id", 5}}; }},
         {"no payload", [](json &page) { page["items"][0].erase("result"); }},
         {"a payload that is not an object", [](json &page) { page["items"][0]["result"] = "{}"; }},
         {"an unknown output format", [](json &page) { page["items"][0]["run"]["output_format"] = "xml"; }},

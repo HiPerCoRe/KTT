@@ -25,7 +25,7 @@ struct ResultQuery
 };
 
 /** @struct ResultQueryItem
- * One result found by RemoteDatabase::QueryResults, with its run, device and source.
+ * One result found by RemoteDatabase::QueryResults, with its run, device and kernel.
  */
 struct ResultQueryItem
 {
@@ -34,9 +34,9 @@ struct ResultQueryItem
     uint64_t totalDuration{}; ///< Total duration in nanoseconds, as stored on save.
     std::map<std::string, ParameterValue> configuration; ///< Tuning parameters. JSON carries no integer type, so a non-negative integer is read as uint64_t and a negative one as int64_t.
     std::string runId; ///< The run's UUID, lowercase; version 7 for runs saved through the server.
-    std::optional<std::string> inputData; ///< The run's input data, std::nullopt when it has none.
+    std::optional<std::string> inputData; ///< The value of the run's input, std::nullopt when it has none.
     DeviceInfo device; ///< The device of the run.
-    std::string sourceFingerprint; ///< Fingerprint of the tuning source in decimal. Names are not returned.
+    std::string sourceFingerprint; ///< Source fingerprint of the kernel in decimal. Names are not returned.
 };
 
 } // namespace ktt::db

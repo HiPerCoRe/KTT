@@ -14,7 +14,8 @@ TuningSpaceInfo TuningSpaceInfo::From(const db::TuningSpaceInfo &space)
     result.sourceFingerprint = space.sourceFingerprint;
     result.parameterFingerprint = space.parameterFingerprint;
     result.spaceFingerprint = space.spaceFingerprint;
-    result.sourceName = space.sourceName;
+    result.kernelName = space.kernelName;
+    result.benchmarkName = space.benchmarkName;
     result.spaceName = space.spaceName;
     return result;
 }
@@ -40,7 +41,9 @@ void to_json(json &target, const TuningSpaceInfo &space)
         {"source_fingerprint", FingerprintToString(space.sourceFingerprint)},
         {"parameter_fingerprint", FingerprintToString(space.parameterFingerprint)},
         {"space_fingerprint", FingerprintToString(space.spaceFingerprint)},
-        {"source_name", OptionalToJson(space.sourceName)},
+        {"kernel_name", OptionalToJson(space.kernelName)},
+        // Null when empty: a lookup ignores the benchmark, and a save has already rejected an empty one.
+        {"benchmark_name", space.benchmarkName.empty() ? json(nullptr) : json(space.benchmarkName)},
         {"space_name", OptionalToJson(space.spaceName)}};
 }
 

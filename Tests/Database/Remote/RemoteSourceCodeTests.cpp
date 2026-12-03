@@ -56,13 +56,13 @@ const std::string SourceB = "__global__ void b(float* x) { x[0] = 2.0f; }\n";
 // The fingerprint of [SourceA, SourceB] (the "two_ab" test vector).
 constexpr size_t FingerprintAB = 16551293918983522932ULL;
 
-const std::string CodeResponse = R"({"source_id":1,"definition_count":2})";
+const std::string CodeResponse = R"({"kernel_id":1,"definition_count":2})";
 
-std::string SaveRunResponse(const char *sourceHasCode)
+std::string SaveRunResponse(const char *kernelHasCode)
 {
-    return std::string(R"({"run_id":"0193a1f2-7c4e-7b3a-9d21-5e8f0c6a4b17","source_id":1,"space_id":2,)")
+    return std::string(R"({"run_id":"0193a1f2-7c4e-7b3a-9d21-5e8f0c6a4b17","kernel_id":1,"space_id":2,)")
         + R"("result_count":1,"realm_ids":["00000000-0000-4000-8000-000000000001"])"
-        + (sourceHasCode != nullptr ? std::string(R"(,"source_has_code":)") + sourceHasCode : std::string()) + "}";
+        + (kernelHasCode != nullptr ? std::string(R"(,"kernel_has_code":)") + kernelHasCode : std::string()) + "}";
 }
 
 struct Fixture
@@ -124,7 +124,7 @@ ktt::db::TuningInfo TuningInfoAB()
 
 std::string CodeUrl(const size_t fingerprint)
 {
-    return AppUrl + "/source/" + std::to_string(fingerprint) + "/code";
+    return AppUrl + "/kernel/" + std::to_string(fingerprint) + "/code";
 }
 
 std::string ExceptionText(const std::function<void()> &function)
@@ -170,7 +170,7 @@ TEST_CASE("SaveSourceCode puts the definitions in their order", "[Database][Remo
     REQUIRE(requests.size() == 1);
     REQUIRE(requests[0].method == "PUT");
     REQUIRE(requests[0].url == CodeUrl(FingerprintAB));
-    REQUIRE(requests[0].url == AppUrl + "/source/16551293918983522932/code");
+    REQUIRE(requests[0].url == AppUrl + "/kernel/16551293918983522932/code");
     REQUIRE(requests[0].Header("x-api-key") == ApiKey);
     REQUIRE(requests[0].Header("correlation-id").has_value());
     REQUIRE(requests[0].Header("content-type") == "application/json");
@@ -370,16 +370,16 @@ TEST_CASE("SaveSourceCode maps error responses to exceptions", "[Database][Remot
         const std::string text = ExceptionText(save);
         REQUIRE(Contains(text, Operation));
         REQUIRE(Contains(text, "HTTP 400"));
-        REQUIRE(Contains(text, "PUT /source/16551293918983522932/code"));
+        REQUIRE(Contains(text, "PUT /kernel/16551293918983522932/code"));
         REQUIRE(Contains(text, "source code does not match fingerprint 1"));
     }
 
-    SECTION("404 (no run of the source saved) is an error, not \"nothing\"")
+    SECTION("404 (no run of the kernel saved) is an error, not \"nothing\"")
     {
-        fixture.http->EnqueueResponse(404, R"({"error":"source not found"})");
+        fixture.http->EnqueueResponse(404, R"({"error":"kernel not found"})");
         const std::string text = ExceptionText(save);
         REQUIRE(Contains(text, "HTTP 404"));
-        REQUIRE(Contains(text, "source not found"));
+        REQUIRE(Contains(text, "kernel not found"));
     }
 
     SECTION("403 and 413")
@@ -468,7 +468,7 @@ TEST_CASE("SaveResults uploads the code when the server has none", "[Database][R
     REQUIRE(requests[1].method == "PUT");
     REQUIRE(requests[1].url == CodeUrl(FingerprintAB));
     REQUIRE(json::parse(requests[1].body).at("definitions").size() == 2);
-    REQUIRE(Contains(log.Text(), "uploaded the code of source 16551293918983522932"));
+    REQUIRE(Contains(log.Text(), "uploaded the code of kernel 16551293918983522932"));
 }
 
 TEST_CASE("SaveResults uploads nothing when it need not", "[Database][Remote][SourceCode]")
@@ -512,7 +512,7 @@ TEST_CASE("SaveResults uploads nothing when it need not", "[Database][Remote][So
         fixture.http->EnqueueResponse(201, SaveRunResponse(nullptr));
         db.SaveResults(TuningInfoAB(), {});
         REQUIRE(calls == 0);
-        REQUIRE(Contains(log.Text(), "does not say whether the server has the code of source 16551293918983522932"));
+        REQUIRE(Contains(log.Text(), "does not say whether the server has the code of kernel 16551293918983522932"));
     }
 
     REQUIRE(fixture.Requests().size() == 1);
@@ -531,7 +531,7 @@ TEST_CASE("A failed upload does not fail SaveResults", "[Database][Remote][Sourc
         REQUIRE_NOTHROW(db.SaveResults(TuningInfoAB(), {}));
 
         REQUIRE(fixture.Requests().size() == 2);
-        REQUIRE(Contains(log.Text(), "the results were saved, but uploading the code of source 16551293918983522932 "
+        REQUIRE(Contains(log.Text(), "the results were saved, but uploading the code of kernel 16551293918983522932 "
             "failed"));
         REQUIRE(Contains(log.Text(), "HTTP 500"));
         REQUIRE_FALSE(Contains(log.Text(), ApiKey));

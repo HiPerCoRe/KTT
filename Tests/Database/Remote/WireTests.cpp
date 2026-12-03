@@ -19,7 +19,8 @@
 #include <Database/Remote/Utility/Wire/Query.h>
 #include <Database/Remote/Utility/Wire/Result.h>
 #include <Database/Remote/Utility/Wire/Run.h>
-#include <Database/Remote/Utility/Wire/Source.h>
+#include <Database/Remote/Utility/Wire/KernelStats.h>
+#include <Database/Remote/Utility/Wire/Space.h>
 #include <Database/Utility/TimeUnitGuard.h>
 #include <Database/Utility/Uuid.h>
 
@@ -147,26 +148,58 @@ TEST_CASE("The result query selects only what ResultQueryItem holds", "[Database
     query.filter = "duration lt 5000";
 
     REQUIRE(json(wire::ResultQueryRequest::From(query)) == json{{"filter", "duration lt 5000"},
-        {"orderby", "duration asc"}, {"top", 50}, {"skip", 0}, {"select", "run,device,source,result"}});
+        {"orderby", "duration asc"}, {"top", 50}, {"skip", 0}, {"select", "run,device,kernel,input,result"}});
 
     query.includeResult = false;
-    REQUIRE(json(wire::ResultQueryRequest::From(query)).at("select") == "run,device,source");
+    REQUIRE(json(wire::ResultQueryRequest::From(query)).at("select") == "run,device,kernel,input");
 }
 
 TEST_CASE("The save response says whether the server has the code, or nothing", "[Database][Remote]")
 {
-    REQUIRE(json{{"source_has_code", false}}.get<wire::SaveRunResponse>().sourceHasCode == false);
-    REQUIRE_FALSE(json::object().get<wire::SaveRunResponse>().sourceHasCode.has_value());
-    REQUIRE_FALSE(json{{"source_has_code", "no"}}.get<wire::SaveRunResponse>().sourceHasCode.has_value());
+    REQUIRE(json{{"kernel_has_code", false}}.get<wire::SaveRunResponse>().kernelHasCode == false);
+    REQUIRE_FALSE(json::object().get<wire::SaveRunResponse>().kernelHasCode.has_value());
+    REQUIRE_FALSE(json{{"kernel_has_code", "no"}}.get<wire::SaveRunResponse>().kernelHasCode.has_value());
 }
 
-TEST_CASE("Source statistics must not be negative", "[Database][Remote]")
+TEST_CASE("Kernel statistics carry the names and must not be negative", "[Database][Remote]")
 {
-    json stats{{"space_count", 3}, {"device_count", 2}, {"run_count", 41}, {"result_count", 20992}};
-    REQUIRE(stats.get<wire::SourceStatsResponse>().ToSourceStats().resultCount == 20992);
+    json stats{{"space_count", 3}, {"device_count", 2}, {"run_count", 41}, {"result_count", 20992},
+        {"benchmark_name", "CoulombSum3d"}, {"kernel_name", "OpenCL"}};
+    const auto converted = stats.get<wire::KernelStatsResponse>().ToKernelStats();
+    REQUIRE(converted.resultCount == 20992);
+    REQUIRE(converted.benchmarkName == "CoulombSum3d");
+    REQUIRE(converted.name == "OpenCL");
+
+    stats["kernel_name"] = nullptr;
+    REQUIRE_FALSE(stats.get<wire::KernelStatsResponse>().ToKernelStats().name.has_value());
+
+    // The benchmark name is required.
+    json withoutBenchmark = stats;
+    withoutBenchmark.erase("benchmark_name");
+    REQUIRE_THROWS(withoutBenchmark.get<wire::KernelStatsResponse>());
 
     stats["run_count"] = -1;
-    REQUIRE_THROWS_AS(stats.get<wire::SourceStatsResponse>(), ktt::KttException);
+    REQUIRE_THROWS_AS(stats.get<wire::KernelStatsResponse>(), ktt::KttException);
+}
+
+TEST_CASE("A space run reads the value of its input", "[Database][Remote]")
+{
+    const json device{{"name", "CPU"}, {"vendor", "V"}, {"type", "CPU"}, {"compute_api", "cpp"},
+        {"device_identifier", nullptr}, {"driver_version", nullptr}, {"extensions", nullptr},
+        {"cuda_compute_capability_major", nullptr}, {"cuda_compute_capability_minor", nullptr}};
+    json run{{"run_id", "0193a1f2-7c4e-7b3a-9d21-5e8f0c6a4b17"}, {"device", device},
+        {"input_data", "atoms=4096"}};
+
+    REQUIRE(run.get<wire::SpaceRun>().inputData == "atoms=4096");
+
+    run["input_data"] = nullptr;
+    REQUIRE_FALSE(run.get<wire::SpaceRun>().inputData.has_value());
+
+    run.erase("input_data");
+    REQUIRE_FALSE(run.get<wire::SpaceRun>().inputData.has_value());
+
+    run["input_data"] = json{{"id", 4}, {"value", "atoms=4096"}};
+    REQUIRE_THROWS(run.get<wire::SpaceRun>());
 }
 
 #endif // KTT_REMOTE_DATABASE

@@ -71,8 +71,8 @@ struct DataHome
 // Sends one request and returns the x-api-key it carried.
 std::string SentApiKey(const RemoteDatabase &db, FakeHttpClient &http)
 {
-    http.EnqueueResponse(404, R"({"error":"source not found"})");
-    static_cast<void>(db.GetStatsForSource(42));
+    http.EnqueueResponse(404, R"({"error":"kernel not found"})");
+    static_cast<void>(db.GetStatsForKernel(42));
     return http.Requests().back().Header("x-api-key").value_or("");
 }
 

@@ -44,7 +44,7 @@ std::vector<ResultQueryItem> RemoteDatabase::QueryResults(const ResultQuery &que
     TranslateRemote(Operation, *m_Client, [&]
     {
         const json body = wire::ResultQueryRequest::From(query);
-        // The endpoint has no "not found": an unknown source or space in the filter matches nothing (200).
+        // The endpoint has no "not found": an unknown kernel or space in the filter matches nothing (200).
         const auto response = CallRemote(*m_Client, Operation, "POST", "/result/query", &body, false);
         const auto wireItems = response->get<wire::ResultQueryResponse>().items;
         items.reserve(wireItems.size());

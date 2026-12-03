@@ -24,7 +24,7 @@ struct Run
     size_t deviceId; ///< Reference to device.
     size_t tunerId; ///< Reference to tuner.
     ktt::OutputFormat outputFormat{}; ///< Output format used for the run.
-    std::optional<std::string> inputData; ///< Optional input data for the run.
+    std::optional<size_t> inputId; ///< Reference to tuning_input, std::nullopt for a run without input data.
     /// Time unit the durations inside the run's serialized results are written in. Defaults to the unit active in KTT
     /// when the Run is constructed, which is the unit SaveResults serializes with.
     ktt::TimeUnit timeUnit = ktt::TimeConfiguration::GetInstance().GetTimeUnit();
@@ -37,29 +37,31 @@ struct RunQueryResult
 {
     size_t runId{}; ///< Database ID of the run.
     uuid guid{}; ///< Globally unique identifier of the run.
-    std::optional<std::string> inputData; ///< Input data associated with the run.
+    std::optional<std::string> inputData; ///< Value of the run's input (tuning_input.value), if it has one.
     DeviceInfo deviceInfo{}; ///< Device details.
     TunerInfo tuner{}; ///< Tuner that produced the run.
     ktt::OutputFormat outputFormat{}; ///< Output format used for the run.
 };
 
 /** @struct RunSyncRecord
- * Self-contained snapshot of a run together with the source, space and device data needed to
+ * Self-contained snapshot of a run together with the benchmark, kernel, space and device data needed to
  * recreate it in another database. Produced by RunRepository::GetRuns and consumed by the sync logic.
  */
 struct RunSyncRecord
 {
     size_t runId{}; ///< Database ID of the run in the originating database (used to fetch its results).
     uuid guid{}; ///< Globally unique identifier of the run, used to detect duplicates across databases.
-    size_t sourceFingerprint{}; ///< Fingerprint of the owning tuning source.
-    std::optional<std::string> sourceName; ///< Name of the owning tuning source, preserved when copying the run.
+    size_t sourceFingerprint{}; ///< Source fingerprint of the owning kernel.
+    std::optional<std::string> kernelName; ///< Name of the owning kernel, preserved when copying the run.
+    std::string benchmarkName; ///< Name of the benchmark of the owning kernel, preserved when copying the run.
     size_t parameterFingerprint{}; ///< Parameter fingerprint of the owning tuning space.
     size_t spaceFingerprint{}; ///< Space fingerprint of the owning tuning space.
     std::optional<std::string> spaceName; ///< Name of the owning tuning space, preserved when copying the run.
     DeviceInfo deviceInfo{}; ///< Device the run was executed on.
     TunerInfo tuner{}; ///< Tuner that produced the run.
     ktt::OutputFormat outputFormat{}; ///< Output format the run's results are serialized in.
-    std::optional<std::string> inputData; ///< Optional input data associated with the run.
+    std::optional<std::string> inputData; ///< Value of the run's input, std::nullopt when it has none.
+    std::optional<std::string> inputDescription; ///< Description of the run's input, copied when the input is created.
     std::string createdAt; ///< Original creation timestamp, preserved when copying the run.
     /// Time unit of the durations inside the run's serialized results (tuning_run.time_unit). GetRuns always sets it
     /// from the stored column; the default is the unit active in KTT, as for Run::timeUnit.
@@ -111,7 +113,8 @@ public:
     static bool RunExists(sqlite3* connection, const uuid& guid);
 
     /** @fn static std::vector<RunSyncRecord> GetRuns(sqlite3* connection, size_t offset, size_t limit)
-     * Retrieves runs in the database together with the source, space and device data required to recreate them
+     * Retrieves runs in the database together with the benchmark, kernel, input, space and device data required to
+     * recreate them
      * elsewhere, with pagination support. Intended for copying runs between databases in batches.
      * @param connection SQLite database connection.
      * @param offset Number of runs to skip (for pagination).

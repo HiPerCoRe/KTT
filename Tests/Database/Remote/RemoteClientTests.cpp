@@ -86,12 +86,12 @@ TEST_CASE("RemoteClient sends to /ktt-db/app with the API key, a correlation id 
 
     SECTION("a request without a body has no content type")
     {
-        client.Send("GET", "/source/123/stats", "", RetryPolicy::Idempotent);
+        client.Send("GET", "/kernel/123/stats", "", RetryPolicy::Idempotent);
 
         const auto requests = fixture.http->Requests();
         REQUIRE(requests.size() == 1);
         REQUIRE(requests[0].method == "GET");
-        REQUIRE(requests[0].url == "https://ktt.example.org/ktt-db/app/source/123/stats");
+        REQUIRE(requests[0].url == "https://ktt.example.org/ktt-db/app/kernel/123/stats");
         REQUIRE(requests[0].body.empty());
         REQUIRE_FALSE(requests[0].Header("content-type").has_value());
         REQUIRE(requests[0].Header("x-api-key") == ApiKey);

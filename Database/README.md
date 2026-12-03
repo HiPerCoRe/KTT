@@ -28,9 +28,9 @@ Headers are included relative to this folder, e.g. `#include <Database/Local/Dat
 Database/
   IDatabase.h     the interface both databases implement
   Utility/        shared by both: Uuid, TimeUnitGuard, TuningInfoValidation, ResultSerialization(JsonT4),
-                  DataDirectory (the folder of ktt.db and the API key file)
+                  DataDirectory (the folder of ktt.db and the API key file), ComputeApiName
   Local/          the SQLite Database (built with --database only)
-    Repository/   one repository per table group (Device, Result, Run, Source, Space, Tuner)
+    Repository/   one repository per table group (Benchmark, Device, Input, Kernel, Result, Run, Space, Tuner)
     Schema/
     Utility/      Statement, TransactionGuard, JsonConverters, SqlList
   Remote/         RemoteDatabase (built with --remote-database only)
@@ -53,7 +53,7 @@ void SaveRun(const ktt::db::IDatabase& db, const ktt::db::TuningInfo& info, std:
 }
 ```
 
-The interface has `SaveResults`, `SimpleGetBestResults`, `GetBestResults` and `GetStatsForSource`, with the same
+The interface has `SaveResults`, `SimpleGetBestResults`, `GetBestResults` and `GetStatsForKernel`, with the same
 default arguments on every implementation. `SyncFrom` is on `Database` only, because it copies from one SQLite file to
 another.
 
@@ -63,8 +63,8 @@ Open a `Database` (default location `~/.local/share/ktt/ktt.db` on Linux, or `$X
 
 - `SimpleGetBestResults` returns the fastest stored results for that tuning problem on a matching device (see below).
 - `GetBestResults` takes a `GetBestResultsQuery` with optional device and input-data predicates for fine-grained filtering.
-- `GetStatsForSource` returns aggregate counts (spaces, devices, runs, results) and the name of a source, for a
-  source fingerprint.
+- `GetStatsForKernel` returns aggregate counts (spaces, devices, runs, results), the name of a kernel and the name of
+  its benchmark, for a source fingerprint.
 
 `SimpleGetBestResults` and `GetBestResults` return the results fastest first, up to the given limit. Both order by the
 kernel duration stored when the result was saved (`tuning_result.duration`: `KernelResult::GetKernelDuration` at save
@@ -98,26 +98,46 @@ tunes, prints results or calls `Tuner::SetTimeUnit`).
 
 ## Save results
 
-Capture results and persist them for later runs with `SaveResults`. You can attach free-form run metadata via `TuningInfo::inputData`, which is later filterable through the input predicate of a `GetBestResultsQuery`.
+Capture results and persist them for later runs with `SaveResults`. Every save needs a benchmark name (see
+[Benchmarks, kernels and names](#benchmarks-kernels-and-names)). You can attach free-form input data via
+`TuningInfo::inputData`, which is later filterable through the input predicate of a `GetBestResultsQuery`. The input
+is stored once per benchmark (`tuning_input`): the kernels of one benchmark that are saved with the same input data
+share one input row.
 
-## Source and space names
+## Benchmarks, kernels and names
 
-A source and a tuning space are identified by their fingerprints. You can also give them a human-readable name
-through `TuningInfo::spaceInfo.sourceName` and `spaceName` (both `std::optional<std::string>`, unset by default):
+The stored data is grouped as benchmark → kernel → space → run → result. A benchmark is a named problem (for example
+`CoulombSum3d`). A kernel is one implementation of it, identified by its source fingerprint, so a CUDA and an OpenCL
+implementation of the same problem are two kernels of one benchmark. A tuning space is identified by its fingerprints.
+
+`TuningInfo::spaceInfo` carries the names:
+
+- `benchmarkName` (`std::string`) is **required when saving**: `SaveResults` throws when it is empty
+  (`GetDatabaseTuningInfo` does not set it). It is used only when the kernel is created: a kernel that already exists
+  stays in its benchmark, whatever benchmark name a later save carries. Lookups (`SimpleGetBestResults`,
+  `GetBestResults`) ignore it, so it may be empty there.
+- `kernelName` (`std::optional<std::string>`) is optional. When it is unset, the name of the compute API of the
+  device is stored: `CUDA`, `OpenCL`, `Vulkan` or `C++`.
+- `spaceName` (`std::optional<std::string>`) is optional.
 
 ```cpp
 auto tuningInfo = tuner.GetDatabaseTuningInfo(kernel);
-tuningInfo.spaceInfo.sourceName = "Coulomb sum 3D";
-tuningInfo.spaceInfo.spaceName = "Default search space";
+tuningInfo.spaceInfo.benchmarkName = "CoulombSum3d";
+tuningInfo.spaceInfo.kernelName = "Coulomb sum 3D";       // optional, defaults to the compute API name
+tuningInfo.spaceInfo.spaceName = "Default search space";  // optional
 db.SaveResults(tuningInfo, results);
 ```
 
-A name is stored only when the source or space is created, that is on the first save with its fingerprints. A later
-save never changes it, even when it carries a different name or none. The source name is returned in
-`SourceStats::name` by `GetStatsForSource`.
+A name is stored only when the kernel or space is created, that is on the first save with its fingerprints. A later
+save never changes it, even when it carries a different name or none. `GetStatsForKernel` returns the kernel name in
+`KernelStats::name` and the benchmark name in `KernelStats::benchmarkName`.
 
-The schema is not migrated. A database file written before the names existed (without the `name` columns) or before
-the time unit was stored (without `tuning_run.time_unit`) is not supported and must be recreated.
+The input of a run is created under the benchmark the kernel belongs to, so a save that names another benchmark for
+an existing kernel still uses the input of the kernel's own benchmark.
+
+The schema is not migrated. A database file written before benchmarks existed (it has the table `tuning_source`) is
+refused when it is opened, and files written before the names or the time unit were stored are not supported either.
+Recreate them.
 
 ## Sync from another database
 
@@ -126,9 +146,11 @@ constructed from a path, an in-memory database or an existing `sqlite3*` connect
 it, but constructing a `Database` from a path writes to the file: it creates the file and any missing tables and
 inserts the compute API rows when they are missing, which needs write access even when nothing changes. So the other
 database's file must be writable, also when it is a backup. Runs are matched by their GUID, so runs that already
-exist are skipped — the operation is idempotent and safe to repeat. Each newly copied run brings along its tuning
-source, tuning space, device and results (the source and space names are applied only when the source or space is new
-in the current database), and the copy runs inside a single transaction (a failure leaves the current database
+exist are skipped — the operation is idempotent and safe to repeat. Each newly copied run brings along its kernel
+(with its benchmark), tuning space, input, device and results. The kernel and space names and the benchmark are
+applied only when the kernel or space is new in the current database. The input is found or created by its value
+under the benchmark of the kernel in the current database, and its description is copied only when the input is
+created. and the copy runs inside a single transaction (a failure leaves the current database
 unchanged). Syncing a database from itself (the same connection, or the same file through any path) throws.
 
 ```cpp
@@ -178,18 +200,18 @@ const ktt::db::RemoteDatabase db2(apiKey);  // API key given by the application
 - `RemoteDatabase` is not copyable, like `Database`. Its methods are `const` and can be called from several threads
   at once.
 
-`SaveResults`, `SimpleGetBestResults`, `GetBestResults` and `GetStatsForSource` work as described above for the
+`SaveResults`, `SimpleGetBestResults`, `GetBestResults` and `GetStatsForKernel` work as described above for the
 local `Database`, with these differences:
 
 | Topic | Local `Database` | `RemoteDatabase` |
 | --- | --- | --- |
-| Errors | `KttException` | `KttException` for every failure: network errors, error statuses (with the server's message and the HTTP status) and malformed responses. An unknown source or space is not an error: the reads return no results, and `GetStatsForSource` returns `std::nullopt`. |
+| Errors | `KttException` | `KttException` for every failure: network errors, error statuses (with the server's message and the HTTP status) and malformed responses. An unknown kernel or space is not an error: the reads return no results, and `GetStatsForKernel` returns `std::nullopt`. |
 | Output format | JSON, JSON T4 or XML | JSON and JSON T4. A result saved with `OutputFormat::XML` is stored as JSON (a warning is logged once). |
 | JSON indentation | `SaveOptions::indent` is applied | Ignored: the server stores the result as a JSON value. |
 | `limit` | Any value | At most 1000 for `SimpleGetBestResults` and `GetBestResults`; a larger limit throws without a request. A limit of 0 returns no results without a request. |
-| Which data is read | The whole file | Only what is linked to the realms of the API key. `GetStatsForSource` counts only those runs, results, devices and spaces (a space counts when it has a visible run). |
-| `SourceStats::name` | The stored source name | Always `std::nullopt`: the server keeps names per realm and does not return them here. |
-| Names | Stored when the source or space is created | Sent with every save. The server trims them and stores a name only when the source or space first appears in a realm; a name longer than 100 characters is rejected (`400`). |
+| Which data is read | The whole file | Only what is linked to the realms of the API key. `GetStatsForKernel` counts only those runs, results, devices and spaces (a space counts when it has a visible run). |
+| `KernelStats` names | The stored kernel and benchmark names | The `kernel_name` (may be `null`, read as `std::nullopt`) and `benchmark_name` the server returns. |
+| Names | Stored when the kernel or space is created | Sent with every save (`kernel_name`, `benchmark_name`, `space_name`). The server stores them when the kernel or space is created; an empty benchmark name is rejected by the client before a save is sent. A lookup sends `benchmark_name` as `null` when it is empty. |
 | `GetBestResults` | Pages through the runs in the file | Pages through the runs of the space on the server (500 per request), applies the predicates on the client and asks for the best results of the matching runs, so a query over many runs makes several requests. A run that moves to a later page while you read (because another client saved meanwhile) is used once. |
 | Runs without input data | Left out by an input predicate | The same. |
 | `SyncFrom` | Copies another `Database` | Not available: it is a member of `Database` only, not of `IDatabase`. |
@@ -201,13 +223,13 @@ The durations of a loaded result are read in the time unit the run was saved wit
 
 ### Result query (remote only)
 
-`QueryResults` searches every result the API key can see, across sources, spaces and runs, with the same filter
+`QueryResults` searches every result the API key can see, across kernels, spaces and runs, with the same filter
 language as the web app's query page (`query.md` in the ktt-db docs). It returns one page of results, each with its
-run id, input data, device, source fingerprint and (unless `includeResult` is `false`) the stored result.
+run id, input value, device, kernel source fingerprint and (unless `includeResult` is `false`) the stored result.
 
 ```cpp
 ktt::db::ResultQuery query;
-query.filter = "device/compute_api eq 'cuda' and configuration/BLOCK_SIZE ge 32";
+query.filter = "device/compute_api eq 'cuda' and input/value eq 'atoms=4096' and configuration/BLOCK_SIZE ge 32";
 query.orderBy = "duration asc";
 query.top = 100;
 
@@ -220,7 +242,9 @@ for (const auto& item : db.QueryResults(query))
 - **Paging:** `top` (default 50, at most 1000) and `skip` (at most 100000). A larger value throws without a request;
   `top` 0 returns no results without a request. The server always adds `id asc` to the order, so pages are stable.
 - **Filter:** sent unchanged. An empty filter matches every result; an invalid one fails with the server's `400`
-  message.
+  message. The kernel is filtered with `kernel/fingerprint` and the input with `input/id`, `input/value` and
+  `input/description` (there is no `run/input_data`).
+- **Selected fields:** the client asks for the groups `run`, `device`, `kernel` and `input`.
 - **Durations:** `duration` and `totalDuration` are in nanoseconds; `result` is read in its run's time unit.
 - **Configuration values:** a non-negative integer is read as `uint64_t`, a negative one as `int64_t`.
 - **Timeouts:** a query the server stops after its time limit fails with `503` and is not retried; narrow the filter.
@@ -272,9 +296,9 @@ db.SaveResults(tuningInfo, results);
 db.SaveSourceCode(tuningInfo.spaceInfo.sourceFingerprint, tuner.GetKernelSources(kernel));
 ```
 
-- **Upload once per source.** The server keeps one copy of the code per source fingerprint, for every realm, and
+- **Upload once per kernel.** The server keeps one copy of the code per kernel (source fingerprint), for every realm, and
   never changes it. `SaveSourceCode` returns `true` when it stored the code and `false` when the server already had
-  it (also when only the names differ). A run of the source must be saved first; otherwise the server answers `404`
+  it (also when only the names differ). A run of the kernel must be saved first; otherwise the server answers `404`
   and `SaveSourceCode` throws.
 - **The code must match the fingerprint.** Pass the kernel's definitions unchanged and in their order. The client
   recomputes the source fingerprint and throws before sending anything if it differs; the server checks it again.
@@ -283,7 +307,8 @@ db.SaveSourceCode(tuningInfo.spaceInfo.sourceFingerprint, tuner.GetKernelSources
   4 MiB, each name at most 1 KiB (UTF-8 bytes), valid UTF-8 without the character U+0000, and a request body of at
   most 5 MiB with its JSON escaping.
 - **Automatically after a save:** with `RemoteDatabaseOptions::sourceCodeProvider` set, `SaveResults` uploads the
-  code when the server answers that it has none for the saved source. `MakeSourceCodeProvider(tuner, kernels)`
+  code when the server answers that it has none for the saved kernel
+  (`kernel_has_code` is `false`). The code is uploaded to `/ktt-db/app/kernel/{source_fingerprint}/code`. `MakeSourceCodeProvider(tuner, kernels)`
   makes a provider that serves the given kernels of a tuner (the tuner must outlive the database). A failed upload
   only logs a warning: the results are saved either way.
 

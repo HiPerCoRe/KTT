@@ -46,7 +46,7 @@ struct RemoteDatabaseOptions
     bool verifyTls{true}; ///< Verify the server's TLS certificate and host name. Disable only for testing.
     std::optional<std::filesystem::path> caBundle; ///< A custom CA bundle (PEM), e.g. for an internal server.
     /// Supplies the kernel source code after a save. When it is set and the server answers a SaveResults with
-    /// source_has_code false, the client asks it for the code of the saved source and uploads it with
+    /// kernel_has_code false, the client asks it for the code of the saved kernel and uploads it with
     /// RemoteDatabase::SaveSourceCode. A failed upload only logs a warning. Empty (the default): nothing is uploaded.
     /// See MakeSourceCodeProvider for a provider that serves the kernels of a Tuner.
     SourceCodeProvider sourceCodeProvider;
@@ -135,9 +135,11 @@ public:
      * still created. The run gets a UUIDv7 id generated before the request, so a retried request cannot store the run
      * twice. The payloads are written in the current time unit, which the run records.
      * Differences from Database: OutputFormat::XML is stored as JSON (a warning is logged once per process), and
-     * options.indent is ignored. The source and space names are sent with every save, but the server applies them only
-     * when the source or space first appears in a realm; it trims them, and a name longer than 100 characters is
-     * rejected.
+     * options.indent is ignored. The benchmark, kernel and space names are sent with every save, but the server applies
+     * them only when the kernel or space first appears in a realm: a new kernel is put into the realm's benchmark of
+     * that name (created if needed) and named kernelName, or after its compute API when kernelName is unset; a kernel
+     * already in the realm keeps its benchmark and name. The server trims the names, and a name longer than 100
+     * characters is rejected. The benchmark name is required and checked before any request (lookups ignore it and send null when it is empty).
      * @param source The TuningInfo containing source fingerprint, space info, device info, and input data.
      * @param results Kernel results of the run.
      * @param options Output format; indent is not used.
@@ -153,7 +155,7 @@ public:
      * runs the API key can see are searched.
      * @param source The TuningInfo containing source fingerprint, space info, and device info to search for.
      * @param limit Maximum number of results to return, at most 1000. 0 returns no results without a request.
-     * @return Results ordered by the stored kernel duration, fastest first; empty for an unknown source or space.
+     * @return Results ordered by the stored kernel duration, fastest first; empty for an unknown kernel or space.
      * @throw KttException If source is invalid, limit is above 1000, or the request fails.
      */
     std::vector<KernelResult> SimpleGetBestResults(const TuningInfo &source, uint32_t limit = 50) const override;
@@ -166,21 +168,21 @@ public:
      * are being saved) is used once. Only runs the API key can see are searched.
      * @param query Source info, optional device and input-data predicates, and a result limit of at most 1000.
      * @return Results ordered by the stored kernel duration, fastest first, limited to query.limit; empty for an
-     *         unknown source or space and for a limit of 0.
+     *         unknown kernel or space and for a limit of 0.
      * @throw KttException If query.limit is above 1000 or a request fails. An exception thrown by a predicate
      *        propagates.
      */
     std::vector<KernelResult> GetBestResults(const GetBestResultsQuery &query) const override;
 
-    /** @fn std::optional<SourceStats> GetStatsForSource(size_t sourceFingerprint) const
-     * Retrieves aggregate statistics for a tuning source (GET /ktt-db/app/source/{fingerprint}/stats). The counts
-     * cover only the runs the API key can see, so they can be lower than the server's totals, and name is always
-     * empty: the application API returns no names.
-     * @param sourceFingerprint The fingerprint hash identifying the tuning source.
-     * @return The statistics, or std::nullopt if the source is not found or the key sees none of its runs.
+    /** @fn std::optional<KernelStats> GetStatsForKernel(size_t sourceFingerprint) const
+     * Retrieves aggregate statistics for a kernel (GET /ktt-db/app/kernel/{source_fingerprint}/stats). The counts
+     * cover only the runs the API key can see, so they can be lower than the server's totals. The kernel and benchmark
+     * names are the ones in the key's realm; when the key sees several realms, those of the first realm in sorted order.
+     * @param sourceFingerprint The source fingerprint identifying the kernel.
+     * @return The statistics, or std::nullopt if the kernel is not found or the key sees none of its runs.
      * @throw KttException If the request fails.
      */
-    std::optional<SourceStats> GetStatsForSource(size_t sourceFingerprint) const override;
+    std::optional<KernelStats> GetStatsForKernel(size_t sourceFingerprint) const override;
 
     /** @fn std::vector<ResultQueryItem> QueryResults(const ResultQuery& query) const
      * Searches every result the API key can see with an OData-style filter (POST /ktt-db/app/result/query). Remote
@@ -198,10 +200,10 @@ public:
     std::vector<ResultQueryItem> QueryResults(const ResultQuery &query) const;
 
     /** @fn bool SaveSourceCode(size_t sourceFingerprint, const std::vector<SourceDefinition>& definitions) const
-     * Uploads the source code of a kernel (PUT /ktt-db/app/source/{fingerprint}/code), so that the web app can show
-     * it. Remote only: the local Database stores no source code. The server keeps the code once per source and never
-     * changes it, and it accepts it only if the sources have the given fingerprint. The source must already be on the
-     * server and visible to the API key, i.e. a run of it must have been saved first. SaveResults calls this by
+     * Uploads the source code of a kernel (PUT /ktt-db/app/kernel/{source_fingerprint}/code), so that the web app can
+     * show it. Remote only: the local Database stores no source code. The server keeps the code once per kernel and
+     * never changes it, and it accepts it only if the sources have the given fingerprint. The kernel must already be on
+     * the server and visible to the API key, i.e. a run of it must have been saved first. SaveResults calls this by
      * itself when RemoteDatabaseOptions::sourceCodeProvider is set.
      * Before the request the client checks what the server would reject: 1 to 32 definitions, each source at most
      * 1 MiB and all of them at most 4 MiB, each name at most 1 KiB (UTF-8 bytes), valid UTF-8 without U+0000, a
@@ -213,7 +215,7 @@ public:
      * @return True if the code was stored now (HTTP 201), false if the server already had it (HTTP 200; also the
      *         case when an earlier attempt of the same call stored it and its answer was lost).
      * @throw KttException If a check above fails (before any request; a fingerprint mismatch means the definitions are
-     *        not the ones the fingerprint was computed from), the source is unknown or not visible to the key (HTTP
+     *        not the ones the fingerprint was computed from), the kernel is unknown or not visible to the key (HTTP
      *        404), the server rejects the code (e.g. HTTP 400, 403 or 413), or the request fails after its retries.
      */
     bool SaveSourceCode(size_t sourceFingerprint, const std::vector<SourceDefinition> &definitions) const;

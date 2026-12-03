@@ -13,7 +13,8 @@
 #include <Database/Local/Repository/Device/DeviceRepository.h>
 #include <Database/Local/Repository/Result/ResultRepository.h>
 #include <Database/Local/Repository/Run/RunRepository.h>
-#include <Database/Local/Repository/Source/SourceRepository.h>
+#include <Database/Local/Repository/Input/InputRepository.h>
+#include <Database/Local/Repository/Kernel/KernelRepository.h>
 #include <Database/Local/Repository/Space/SpaceRepository.h>
 #include <Database/Local/Repository/Tuner/TunerRepository.h>
 #include <Database/Local/Schema/Schema.h>
@@ -57,6 +58,17 @@ static bool IsSameDatabase(sqlite3 *first, sqlite3 *second)
 
     std::error_code error;
     return std::filesystem::equivalent(firstPath, secondPath, error);
+}
+
+// Id of the benchmark's input with the given value, created (with the description) when the benchmark has none;
+// std::nullopt for a run without input data.
+static std::optional<size_t> GetOrCreateInputId(sqlite3 *connection, const size_t benchmarkId,
+    const std::optional<std::string> &value, const std::optional<std::string> &description)
+{
+    if (!value.has_value())
+        return std::nullopt;
+
+    return InputRepository::GetOrCreateInput(connection, {std::nullopt, benchmarkId, *value, description}).id;
 }
 
 Database::Database() : m_Connection(nullptr)
@@ -136,7 +148,7 @@ void Database::CloseDatabase() const
 
 void Database::SaveResults(const TuningInfo &tuningInfo, std::vector<KernelResult> results, SaveOptions option) const
 {
-    ValidateTuningInfo(tuningInfo);
+    ValidateTuningInfoForSave(tuningInfo);
 
     try
     {
@@ -146,15 +158,18 @@ void Database::SaveResults(const TuningInfo &tuningInfo, std::vector<KernelResul
         const auto lock = LockTimeUnit();
         TransactionGuard transaction(m_Connection);
 
-        const auto source = SourceRepository::GetOrCreateSource(
+        const auto kernel = KernelRepository::GetOrCreateKernel(
             m_Connection,
-            {std::nullopt, tuningInfo.spaceInfo.sourceFingerprint, tuningInfo.spaceInfo.sourceName}
+            tuningInfo.spaceInfo.sourceFingerprint,
+            tuningInfo.spaceInfo.kernelName,
+            tuningInfo.spaceInfo.benchmarkName,
+            tuningInfo.device.computeApi
         );
 
         const auto space = SpaceRepository::GetOrCreateSpace(
             m_Connection,
             {std::nullopt, // space Id
-             *source.id,
+             *kernel.id,
              tuningInfo.spaceInfo.parameterFingerprint,
              tuningInfo.spaceInfo.spaceFingerprint,
              tuningInfo.spaceInfo.spaceName}
@@ -170,6 +185,10 @@ void Database::SaveResults(const TuningInfo &tuningInfo, std::vector<KernelResul
             {std::nullopt, tuningInfo.tuner.name, tuningInfo.tuner.version}
         );
 
+        // The input belongs to the benchmark the kernel is in, which for an existing kernel need not be the one named
+        // in tuningInfo. KTT sets no description.
+        const auto inputId = GetOrCreateInputId(m_Connection, kernel.benchmarkId, tuningInfo.inputData, std::nullopt);
+
         const size_t runId = RunRepository::CreateRun(
             m_Connection,
             {std::nullopt, // run Id
@@ -177,7 +196,7 @@ void Database::SaveResults(const TuningInfo &tuningInfo, std::vector<KernelResul
              *device.id,
              *tuner.id,
              option.format,
-             tuningInfo.inputData,
+             inputId,
              // The results below are serialized with the time unit active now, so the run records that unit.
              ktt::TimeConfiguration::GetInstance().GetTimeUnit()}
         );
@@ -194,24 +213,24 @@ std::vector<KernelResult> Database::SimpleGetBestResults(const TuningInfo &t, ui
 {
     ValidateTuningInfo(t);
 
-    const auto source = SourceRepository::GetSource(m_Connection, t.spaceInfo.sourceFingerprint);
-    if (source == std::nullopt)
+    const auto kernel = KernelRepository::GetKernel(m_Connection, t.spaceInfo.sourceFingerprint);
+    if (kernel == std::nullopt)
     {
-        ktt::Logger::LogInfo("No results found for this source");
+        ktt::Logger::LogInfo("No results found for this kernel");
         return {};
     }
 
     const auto space = SpaceRepository::GetSpace(
         m_Connection,
         {std::nullopt, // space Id
-         source.value().id.value(),
+         kernel.value().id.value(),
          t.spaceInfo.parameterFingerprint,
          t.spaceInfo.spaceFingerprint,
          std::nullopt} // name, not used by the lookup
     );
     if (space == std::nullopt)
     {
-        ktt::Logger::LogInfo("No results found for this source and parameter combination");
+        ktt::Logger::LogInfo("No results found for this kernel and parameter combination");
         return {};
     }
 
@@ -228,24 +247,24 @@ std::vector<KernelResult> Database::GetBestResults(const GetBestResultsQuery &qu
     if (query.limit <= 0)
         return {};
 
-    const auto source = SourceRepository::GetSource(m_Connection, query.source.sourceFingerprint);
-    if (source == std::nullopt)
+    const auto kernel = KernelRepository::GetKernel(m_Connection, query.source.sourceFingerprint);
+    if (kernel == std::nullopt)
     {
-        ktt::Logger::LogInfo("No results found for this source");
+        ktt::Logger::LogInfo("No results found for this kernel");
         return {};
     }
 
     const auto space = SpaceRepository::GetSpace(
         m_Connection,
         {std::nullopt, // space Id
-         source.value().id.value(),
+         kernel.value().id.value(),
          query.source.parameterFingerprint,
          query.source.spaceFingerprint,
          std::nullopt} // name, not used by the lookup
     );
     if (space == std::nullopt)
     {
-        ktt::Logger::LogInfo("No results found for this source and parameter combination");
+        ktt::Logger::LogInfo("No results found for this kernel and parameter combination");
         return {};
     }
 
@@ -308,9 +327,9 @@ std::vector<KernelResult> Database::GetBestResults(const GetBestResultsQuery &qu
     return results;
 }
 
-std::optional<SourceStats> Database::GetStatsForSource(const size_t sourceFingerprint) const
+std::optional<KernelStats> Database::GetStatsForKernel(const size_t sourceFingerprint) const
 {
-    return SourceRepository::GetStatsForSource(m_Connection, sourceFingerprint);
+    return KernelRepository::GetStatsForKernel(m_Connection, sourceFingerprint);
 }
 
 size_t Database::SyncFrom(const Database &other) const
@@ -337,14 +356,18 @@ size_t Database::SyncFrom(const Database &other) const
             if (RunRepository::RunExists(m_Connection, record.guid))
                 continue;
 
-            const auto sourceRow = SourceRepository::GetOrCreateSource(
+            // The record's kernel name is the stored one, so the compute API only names a kernel stored without one.
+            const auto kernel = KernelRepository::GetOrCreateKernel(
                 m_Connection,
-                {std::nullopt, record.sourceFingerprint, record.sourceName}
+                record.sourceFingerprint,
+                record.kernelName,
+                record.benchmarkName,
+                record.deviceInfo.computeApi
             );
 
             const auto space = SpaceRepository::GetOrCreateSpace(
                 m_Connection,
-                {std::nullopt, *sourceRow.id, record.parameterFingerprint, record.spaceFingerprint, record.spaceName}
+                {std::nullopt, *kernel.id, record.parameterFingerprint, record.spaceFingerprint, record.spaceName}
             );
 
             const auto device = DeviceRepository::GetOrCreateDevice(
@@ -357,6 +380,11 @@ size_t Database::SyncFrom(const Database &other) const
                 {std::nullopt, record.tuner.name, record.tuner.version}
             );
 
+            // Matched by value under the benchmark of this database's kernel; the description applies only to a new
+            // input.
+            const auto inputId =
+                GetOrCreateInputId(m_Connection, kernel.benchmarkId, record.inputData, record.inputDescription);
+
             const size_t newRunId = RunRepository::CreateRunWithGuid(
                 m_Connection,
                 {std::nullopt, // run Id
@@ -364,7 +392,7 @@ size_t Database::SyncFrom(const Database &other) const
                  *device.id,
                  *tuner.id,
                  record.outputFormat,
-                 record.inputData,
+                 inputId,
                  record.timeUnit},
                 record.guid,
                 record.createdAt

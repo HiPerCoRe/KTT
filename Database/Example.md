@@ -41,7 +41,7 @@ For a custom location, pass a filesystem path instead; an already-open
 
 Shown in the remote variant,
 [/Examples/Database/CoulombSum3dRemote/CoulombSum3dRemote.cpp](../Examples/Database/CoulombSum3dRemote/CoulombSum3dRemote.cpp)
-(it also uses `GetStatsForSource`, the remote-only `QueryResults` and the source code upload): to store the results on a ktt-db server instead,
+(it also uses `GetStatsForKernel`, the remote-only `QueryResults` and the source code upload): to store the results on a ktt-db server instead,
 build with `--remote-database` and open a `RemoteDatabase` with an API key from
 the web app's settings, given by the application or read from the file `api-key`
 next to the default local database. The server is fixed at build time
@@ -67,7 +67,8 @@ Both classes implement `ktt::db::IDatabase`, so a function that takes a
 
 Needed for getting and saving results. `GetDatabaseTuningInfo` produces the
 `TuningInfo` that keys those operations — it carries the source fingerprint,
-tuning-space info and device info:
+tuning-space info and device info. Lookups do not need a benchmark name, so
+the example uses it as it is:
 
 ```cpp
 const auto tuningInfo = m_tuner.GetDatabaseTuningInfo(m_kernel);
@@ -127,16 +128,21 @@ if (!simpleResults.empty())
 The results you save come from a tuning run. Tuning (`m_tuner.Tune`) is a KTT
 operation, not part of the database — `SaveResults` simply persists the results
 it produced, so a tuning run must happen first. `inputData` attaches free-form
-run metadata (later filterable via the `inputPredicate` in a
-`GetBestResultsQuery`); `SaveOptions` controls the stored serialization format
+input data, stored once per benchmark and shared by its kernels (later
+filterable via the `inputPredicate` in a `GetBestResultsQuery`); `SaveOptions` controls the stored serialization format
 and JSON indentation. The run also stores the time unit active in KTT, which is
-used to read the durations back:
+used to read the durations back. A save needs a benchmark name, which
+`GetDatabaseTuningInfo` does not set, so the example sets it (`BenchmarkName`
+is `"CoulombSum3d"`); `SaveResults` throws when it is empty. The kernel gets no
+name, so the name of the compute API (`CUDA`, `OpenCL`, `Vulkan` or `C++`) is
+stored for it:
 
 ```cpp
 const auto results = m_tuner.Tune(m_kernel, std::move(m_config->stopCondition),
                                   m_config->preciseParams);
 
 auto save = m_tuner.GetDatabaseTuningInfo(m_kernel);
+save.spaceInfo.benchmarkName = BenchmarkName;
 save.inputData = "atoms=" + std::to_string(m_numberOfAtoms)
                + ";gridSize=" + std::to_string(m_gridWidth);
 db.SaveResults(save, results, {ktt::OutputFormat::JSON, 2});
@@ -152,19 +158,21 @@ fields — the output format and the JSON indentation — look like this:
 }
 ```
 
-### Name the source and the tuning space
+### Name the kernel and the tuning space
 
-Not exercised by the example. Before saving, the source and the tuning space can
-be given a human-readable name. Both are optional and unset by default:
+Not exercised by the example. Before saving, the kernel and the tuning space can
+be given a human-readable name. Both are optional and unset by default; a kernel
+without a name gets the name of its compute API:
 
 ```cpp
-save.spaceInfo.sourceName = "Coulomb sum 3D";
+save.spaceInfo.kernelName = "Coulomb sum 3D (CUDA)";
 save.spaceInfo.spaceName = "Default search space";
 ```
 
-A name is stored only on the first save that creates the source or space; a
-later save with the same fingerprints never changes it. The source name comes
-back in `SourceStats::name` (see [Reading stats for a source](#reading-stats-for-a-source)).
+A name, and the benchmark of a kernel, is stored only on the first save that
+creates the kernel or space; a later save with the same fingerprints never
+changes it. The kernel and benchmark names come back in `KernelStats::name` and
+`KernelStats::benchmarkName` (see [Reading stats for a kernel](#reading-stats-for-a-kernel)).
 
 ## Sync from another database
 
@@ -192,31 +200,31 @@ From [Database/Local/Database.h](Database/Local/Database.h):
 | `Database()` | Open/create the default DB (`~/.local/share/ktt/ktt.db` on Linux, `%LOCALAPPDATA%\ktt\ktt.db` on Windows). |
 | `Database(std::filesystem::path)` | Open/create a DB at a custom path. |
 | `Database(sqlite3*)` | Adopt an already-open connection (not owned; caller closes it). |
-| `SaveResults(source, results, options = {})` | Persist a run's `KernelResult`s with the active time unit. |
-| `SimpleGetBestResults(source, limit = 50)` | Fastest stored results for a tuning problem on a matching device. |
+| `SaveResults(tuningInfo, results, options = {})` | Persist a run's `KernelResult`s with the active time unit; `spaceInfo.benchmarkName` must not be empty. |
+| `SimpleGetBestResults(tuningInfo, limit = 50)` | Fastest stored results for a tuning problem on a matching device; the benchmark name is ignored and may be empty. |
 | `GetBestResults(query)` | Best results with device / input-data predicates. |
-| `GetStatsForSource(sourceFingerprint)` | Aggregate counts (spaces, devices, runs, results) and the name of a source; `std::nullopt` if unknown. |
+| `GetStatsForKernel(sourceFingerprint)` | Aggregate counts (spaces, devices, runs, results), the kernel name and the benchmark name; `std::nullopt` if unknown. |
 | `SyncFrom(const Database&)` | Merge runs from another DB (path, in-memory or connection) by GUID; returns count added. |
 
 `Database` implements [Database/IDatabase.h](Database/IDatabase.h), which has
-`SaveResults`, `SimpleGetBestResults`, `GetBestResults` and `GetStatsForSource`
+`SaveResults`, `SimpleGetBestResults`, `GetBestResults` and `GetStatsForKernel`
 (not `SyncFrom`). With `--remote-database`,
 [Database/Remote/RemoteDatabase.h](Database/Remote/RemoteDatabase.h) adds:
 
 | Method | Purpose |
 | --- | --- |
 | `RemoteDatabase(options = {})`, `RemoteDatabase(apiKey, options = {})` | Client for the ktt-db server fixed at build time (`GetHost()`); the first reads the API key from the key file (`GetDefaultApiKeyPath()`). Does not contact the server. `RemoteDatabaseOptions` sets timeouts, retries and TLS. |
-| `SaveResults`, `SimpleGetBestResults`, `GetBestResults`, `GetStatsForSource` | As for `Database`, on the server; the differences are listed in [README.md](README.md#remote-database). |
-| `QueryResults(query)` | Remote only: one page of the results matching a filter over everything the API key can see, with run, device and source; see [README.md](README.md#result-query-remote-only). |
+| `SaveResults`, `SimpleGetBestResults`, `GetBestResults`, `GetStatsForKernel` | As for `Database`, on the server; the differences are listed in [README.md](README.md#remote-database). |
+| `QueryResults(query)` | Remote only: one page of the results matching a filter over everything the API key can see, with run, device, kernel and input; see [README.md](README.md#result-query-remote-only). |
 | `SaveSourceCode(sourceFingerprint, definitions)` | Upload the kernel source code for the web app (from `Tuner::GetKernelSources`); `true` if stored now, `false` if the server had it. See [README.md](README.md#kernel-source-code). |
 | `MakeSourceCodeProvider(tuner, kernels)` | A `RemoteDatabaseOptions::sourceCodeProvider`, so that `SaveResults` uploads the code of these kernels when the server has none. |
 
-### Reading stats for a source
+### Reading stats for a kernel
 
 Not exercised by the example, but shown in [README.md](README.md):
 
 ```cpp
-const auto stats = db.GetStatsForSource(tuningInfo.spaceInfo.sourceFingerprint);
+const auto stats = db.GetStatsForKernel(tuningInfo.spaceInfo.sourceFingerprint);
 if (stats)
 {
     const nlohmann::json statsJson = *stats;
@@ -224,12 +232,13 @@ if (stats)
 }
 ```
 
-The JSON holds the counts and the source name (`null` when the source has none):
+The JSON holds the counts, the kernel name and the benchmark name:
 
 ```json
 {
+  "benchmarkName": "CoulombSum3d",
   "deviceCount": 1,
-  "name": "Coulomb sum 3D",
+  "name": "CUDA",
   "resultCount": 120,
   "runCount": 3,
   "spaceCount": 1

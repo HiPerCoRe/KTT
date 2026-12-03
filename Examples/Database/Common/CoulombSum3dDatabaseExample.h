@@ -17,6 +17,9 @@ public:
     /** Folder (relative to the KTT root) and base name of the kernel files shared by the database examples. */
     static constexpr const char *KernelFolder = "Examples/Database/Common";
     static constexpr const char *KernelBaseName = "CoulombSum3d";
+    /** Benchmark the kernel is saved under. It groups the CUDA, OpenCL and C++ versions of the kernel, whose source
+      * fingerprints differ, so that they can be compared. The kernel itself is named after its compute API. */
+    static constexpr const char *BenchmarkName = "CoulombSum3d";
 
 protected:
     CoulombSum3dDatabaseExample(int argc, char **argv, std::string exampleFolderPath,
@@ -34,7 +37,8 @@ protected:
         UseCompilerTuning();
     }
 
-    /** Describes the input of a run, stored with its results as TuningInfo::inputData. */
+    /** Describes the input of a run, stored with its results as TuningInfo::inputData: an input of the benchmark that
+      * the CUDA, OpenCL and C++ kernels share. */
     std::string GetInputData() const
     {
         return "atoms=" + std::to_string(m_numberOfAtoms)

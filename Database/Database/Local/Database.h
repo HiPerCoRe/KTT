@@ -18,7 +18,7 @@ namespace ktt::db
 /** @class Database
  * Manages storage and retrieval of kernel tuning results in a SQLite database.
  * Provides functionality to save execution results, query best performing configurations,
- * and retrieve statistics about tuning sources. Implements IDatabase; SyncFrom is local only.
+ * and retrieve statistics about tuned kernels. Implements IDatabase; SyncFrom is local only.
  */
 class KTT_API Database : public IDatabase
 {
@@ -38,7 +38,9 @@ public:
      * Opening the file writes to it: the file is created if it does not exist, missing tables and indexes are
      * created, and the compute API rows are inserted when missing, which needs write access even when nothing
      * changes. The file must therefore be writable, also when it is only opened as the source of SyncFrom. Files
-     * written with an older schema version are not supported and must be recreated.
+     * written with an older schema version are not supported and must be recreated (delete the file); this includes
+     * every file written before benchmarks were added, whose kernels are stored in a tuning_source table. Opening such
+     * a file throws.
      * @param databasePath The filesystem path where the database should be stored.
      */
     Database(std::filesystem::path databasePath);
@@ -64,23 +66,31 @@ public:
     Database &operator=(const Database &) = delete;
 
     /** @fn void SaveResults(const TuningInfo& source, std::vector<KernelResult> results, SaveOptions options = {})
-     * const Saves kernel execution results for a specific tuning source and configuration. Stores results in the
-     * database, organizing them by source fingerprint, tuning space, device, and run information. Creates new records
-     * in the database schema if they don't exist. The source and space names in TuningInfo::spaceInfo are stored only
-     * when the source or space is created; an existing source or space keeps its name. The results are serialized with
+     * const Saves kernel execution results for a specific kernel and tuning configuration. Stores results in the
+     * database, organizing them by benchmark, kernel (identified by its source fingerprint), tuning space, device, and
+     * run information. Creates new records in the database schema if they don't exist. The benchmark and kernel names in
+     * TuningInfo::spaceInfo are applied only when the kernel is created: the kernel is then put into the benchmark of
+     * that name (created if needed) and named kernelName, or after its compute API ("CUDA", "OpenCL", "Vulkan" or "C++")
+     * when kernelName is unset. An existing kernel keeps its name and benchmark, and the benchmark name given with it is
+     * ignored (no benchmark is created). The space name is likewise stored only when the space is created. The
+     * benchmark name must not be empty, also when the kernel exists. TuningInfo::inputData, when set, is stored as an
+     * input of the kernel's benchmark (tuning_input, created without a description when the benchmark has no input
+     * with that value), so the kernels of one benchmark share their inputs. The results are serialized with
      * KTT's current time unit (Tuner::SetTimeUnit), and the run stores that unit, so the results load back with the
      * same durations after the time unit has changed.
      * @param source The TuningInfo containing source fingerprint, space info, device info, and input data.
      * @param results Vector of KernelResult objects containing execution data to be stored.
      * @param options Output format and JSON indentation used to serialize the results.
      *                Defaults to JSON with an indentation of 2.
+     * @throw KttException If source is invalid (see ValidateTuningInfoForSave), e.g. its benchmark name is empty.
      */
     void SaveResults(const TuningInfo &source, std::vector<KernelResult> results,
         SaveOptions options = {}) const override;
 
     /** @fn std::vector<KernelResult> SimpleGetBestResults(const TuningInfo& source, uint32_t limit = 50) const
-     * Retrieves the best (fastest) kernel results for a given tuning source and configuration.
-     * Queries the database for the best execution results matching the specified source and device. A stored run's
+     * Retrieves the best (fastest) kernel results for a given kernel and tuning configuration.
+     * Queries the database for the best execution results matching the specified kernel, space and device. The names in
+     * TuningInfo::spaceInfo are not used, but the TuningInfo is validated as for SaveResults. A stored run's
      * device matches when it is the same model (name, vendor and type), or, for CUDA only, when it has the same compute
      * capability major and a minor within +-1. Other compute APIs (OpenCL, Vulkan, C++) match by model only. Input data
      * is not used for filtering.
@@ -109,21 +119,22 @@ public:
      */
     std::vector<KernelResult> GetBestResults(const GetBestResultsQuery &query) const override;
 
-    /** @fn std::optional<SourceStats> GetStatsForSource(size_t sourceFingerprint) const
-     * Retrieves statistical information for a given tuning source.
-     * Computes and returns counts of tuning spaces, devices, runs, and results associated with a source, together
-     * with the source's name.
-     * @param sourceFingerprint The fingerprint hash identifying the tuning source.
-     * @return Optional SourceStats containing counts and the name (std::nullopt when the source has none), or
-     *         std::nullopt if source not found.
+    /** @fn std::optional<KernelStats> GetStatsForKernel(size_t sourceFingerprint) const
+     * Retrieves statistical information for a given kernel.
+     * Computes and returns counts of tuning spaces, devices, runs, and results associated with a kernel, together
+     * with the kernel's name and the name of its benchmark.
+     * @param sourceFingerprint The source fingerprint identifying the kernel.
+     * @return Optional KernelStats containing the counts and names, or std::nullopt if the kernel is not found.
      */
-    std::optional<SourceStats> GetStatsForSource(size_t sourceFingerprint) const override;
+    std::optional<KernelStats> GetStatsForKernel(size_t sourceFingerprint) const override;
 
     /** @fn size_t SyncFrom(const Database& other) const
      * Copies all tuning data from another Database into this database.
-     * Every run the other database contains is copied over, together with its tuning source, tuning space, device
-     * and results. The results are copied verbatim, together with the run's stored time unit. Source and space names
-     * are copied with them, but only applied when the source or space is new in this database. The other Database may
+     * Every run the other database contains is copied over, together with its benchmark, kernel, tuning space, device
+     * and results. The results are copied verbatim, together with the run's stored time unit. The benchmark, kernel and
+     * space names are copied with them, but only applied when the kernel or space is new in this database: a kernel
+     * that already exists here keeps its name and benchmark. A run's input is matched by value among the inputs of the
+     * benchmark of this database's kernel, and created there, with its description, when it is missing. The other Database may
      * have been constructed from a path, an in-memory database or an existing connection. SyncFrom only reads runs
      * from it, but constructing it from a path writes to the file (it creates the schema when missing), so that file
      * must be writable (see Database(std::filesystem::path)). Runs are matched by their GUID, so runs that already

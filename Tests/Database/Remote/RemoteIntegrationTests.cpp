@@ -48,16 +48,17 @@ TEST_CASE("RemoteDatabase saves and reads results on a ktt-db server", "[.integr
     info.spaceInfo.sourceFingerprint = fingerprints(random);
     info.spaceInfo.parameterFingerprint = fingerprints(random);
     info.spaceInfo.spaceFingerprint = fingerprints(random);
-    info.spaceInfo.sourceName = "ktt integration test";
+    info.spaceInfo.kernelName = "ktt integration test";
+    info.spaceInfo.benchmarkName = "ktt integration test";
     info.inputData = "integration";
 
     // The first request doubles as a reachability check: a transport failure (no connection, DNS, TLS, timeout) gets a
     // hint instead of the bare libcurl message.
-    std::optional<ktt::db::SourceStats> initialStats;
+    std::optional<ktt::db::KernelStats> initialStats;
 
     try
     {
-        initialStats = db.GetStatsForSource(info.spaceInfo.sourceFingerprint);
+        initialStats = db.GetStatsForKernel(info.spaceInfo.sourceFingerprint);
     }
     catch (const ktt::KttException &exception)
     {
@@ -94,12 +95,14 @@ TEST_CASE("RemoteDatabase saves and reads results on a ktt-db server", "[.integr
     REQUIRE(filtered.size() == 3);
     REQUIRE(filtered[2].GetKernelDuration() == 3 * Millisecond);
 
-    const auto stats = db.GetStatsForSource(info.spaceInfo.sourceFingerprint);
+    const auto stats = db.GetStatsForKernel(info.spaceInfo.sourceFingerprint);
     REQUIRE(stats.has_value());
     REQUIRE(stats->spaceCount == 1);
     REQUIRE(stats->deviceCount == 1);
     REQUIRE(stats->runCount == 2);
     REQUIRE(stats->resultCount == 3);
+    REQUIRE(stats->name == "ktt integration test");
+    REQUIRE(stats->benchmarkName == "ktt integration test");
 }
 
 #endif // KTT_REMOTE_DATABASE

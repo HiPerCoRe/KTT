@@ -84,8 +84,8 @@ void to_json(json &target, const SaveRunRequest &request)
 
 void from_json(const json &source, SaveRunResponse &response)
 {
-    const auto hasCode = source.find("source_has_code");
-    response.sourceHasCode =
+    const auto hasCode = source.find("kernel_has_code");
+    response.kernelHasCode =
         hasCode != source.end() && hasCode->is_boolean() ? std::optional<bool>(hasCode->get<bool>()) : std::nullopt;
 }
 

@@ -40,6 +40,7 @@ public:
             db.SyncFrom(ktt::db::Database(m_dbSyncPath));
         }
 
+        // Lookups do not need a benchmark name.
         const auto tuningInfo = m_tuner->GetDatabaseTuningInfo(m_kernel);
 
         /**
@@ -87,7 +88,10 @@ public:
         /**
          * --- Database integration: save this run's results ---
          */
+        // A save needs the benchmark name. It is applied only when the kernel is first saved; the kernel gets no
+        // explicit name, so it is named after its compute API (CUDA, OpenCL or C++).
         auto save = m_tuner->GetDatabaseTuningInfo(m_kernel);
+        save.spaceInfo.benchmarkName = BenchmarkName;
         save.inputData = GetInputData();
         db.SaveResults(save, results, {ktt::OutputFormat::JSON, 2});
 

@@ -55,4 +55,12 @@ void ValidateTuningInfo(const TuningInfo &tuningInfo)
     }
 }
 
+void ValidateTuningInfoForSave(const TuningInfo &tuningInfo)
+{
+    ValidateTuningInfo(tuningInfo);
+
+    if (tuningInfo.spaceInfo.benchmarkName.empty())
+        throw KttException("Invalid TuningInfo: spaceInfo.benchmarkName must not be empty");
+}
+
 } // namespace ktt::db

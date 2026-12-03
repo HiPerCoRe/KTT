@@ -13,7 +13,7 @@ namespace ktt::db::wire
 {
 
 /** @struct FindSpaceResponse
- * The response of GET /source/{fingerprint}/space (FindSpaceResponse in ktt_db.json).
+ * The response of GET /kernel/{source_fingerprint}/space (FindSpaceResponse in ktt_db.json).
  */
 struct FindSpaceResponse
 {
@@ -27,11 +27,11 @@ struct SpaceRun
 {
     uuid runId{};
     DeviceInfo device;
-    std::optional<std::string> inputData;
+    std::optional<std::string> inputData; ///< The value of the run's input ("input_data": string | null).
 };
 
 /** @struct SpaceRunsResponse
- * One page of GET /source/{fingerprint}/space/{id}/run (SpaceRunsResponse in ktt_db.json).
+ * One page of GET /kernel/{source_fingerprint}/space/{id}/run (SpaceRunsResponse in ktt_db.json).
  */
 struct SpaceRunsResponse
 {

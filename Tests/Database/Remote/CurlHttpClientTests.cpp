@@ -171,7 +171,7 @@ struct NoProxy
 TEST_CASE("CurlHttpClient sends the method, headers and body through RemoteClient", "[Database][Remote][Curl]")
 {
     const NoProxy noProxy;
-    OneShotServer server(MakeResponse("201 Created", R"({"source_has_code":false})"));
+    OneShotServer server(MakeResponse("201 Created", R"({"kernel_has_code":false})"));
 
     const auto http = std::make_shared<CurlHttpClient>(RemoteDatabaseOptions{});
     const ktt::db::RemoteClient client(server.Url(), "kttak-loopback", 0, http);
@@ -180,7 +180,7 @@ TEST_CASE("CurlHttpClient sends the method, headers and body through RemoteClien
     const HttpResponse response = client.Send("POST", "/run", body, ktt::db::RetryPolicy::Idempotent);
 
     REQUIRE(response.status == 201);
-    REQUIRE(response.body == R"({"source_has_code":false})");
+    REQUIRE(response.body == R"({"kernel_has_code":false})");
 
     const std::string request = server.Request();
     const std::string lower = ToLower(request);
@@ -200,13 +200,13 @@ TEST_CASE("CurlHttpClient sends GET without a body or content type", "[Database]
     OneShotServer server(MakeResponse("200 OK", R"({"spaceCount":1})"));
     CurlHttpClient http(RemoteDatabaseOptions{});
 
-    const HttpResponse response = http.Send("GET", server.Url() + "/ktt-db/app/source/1/stats", {}, "");
+    const HttpResponse response = http.Send("GET", server.Url() + "/ktt-db/app/kernel/1/stats", {}, "");
 
     REQUIRE(response.status == 200);
     REQUIRE(response.body == R"({"spaceCount":1})");
 
     const std::string lower = ToLower(server.Request());
-    REQUIRE(lower.rfind("get /ktt-db/app/source/1/stats http/1.1\r\n", 0) == 0);
+    REQUIRE(lower.rfind("get /ktt-db/app/kernel/1/stats http/1.1\r\n", 0) == 0);
     REQUIRE(lower.find("content-type") == std::string::npos);
 }
 

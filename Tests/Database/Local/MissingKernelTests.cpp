@@ -8,7 +8,7 @@
 
 using namespace ktt::db::test;
 
-TEST_CASE("Database returns nothing for a source that was never saved", "Database")
+TEST_CASE("Database returns nothing for a kernel that was never saved", "Database")
 {
     const ktt::db::Database db(std::filesystem::path(":memory:"));
 

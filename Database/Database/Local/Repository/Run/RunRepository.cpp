@@ -47,10 +47,19 @@ static void ReadDeviceAndTunerColumns(const Statement& statement, const int firs
     tuner.version = statement.GetText(first + 10);
 }
 
+// Binds the run's input reference, NULL for a run without input data.
+static void BindInputId(Statement& statement, const int index, const std::optional<size_t>& inputId)
+{
+    if (inputId.has_value())
+        statement.BindInt64(index, static_cast<int64_t>(*inputId));
+    else
+        statement.BindNull(index);
+}
+
 size_t RunRepository::CreateRun(sqlite3* connection, const Run& run)
 {
     Statement statement(connection, R"(
-        INSERT INTO tuning_run (guid, space_id, device_id, tuner_id, output_format_id, input_data, time_unit)
+        INSERT INTO tuning_run (guid, space_id, device_id, tuner_id, output_format_id, input_id, time_unit)
         VALUES (?, ?, ?, ?, ?, ?, ?)
     )");
 
@@ -59,7 +68,7 @@ size_t RunRepository::CreateRun(sqlite3* connection, const Run& run)
     statement.BindInt64(3, static_cast<int64_t>(run.deviceId));
     statement.BindInt64(4, static_cast<int64_t>(run.tunerId));
     statement.BindInt(5, static_cast<int>(run.outputFormat));
-    statement.BindOptionalText(6, run.inputData);
+    BindInputId(statement, 6, run.inputId);
     statement.BindText(7, TimeUnitToName(run.timeUnit));
     statement.Execute();
 
@@ -71,7 +80,7 @@ size_t RunRepository::CreateRunWithGuid(
 )
 {
     Statement statement(connection, R"(
-        INSERT INTO tuning_run (guid, space_id, device_id, tuner_id, output_format_id, input_data, created_at, time_unit)
+        INSERT INTO tuning_run (guid, space_id, device_id, tuner_id, output_format_id, input_id, created_at, time_unit)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     )");
 
@@ -80,7 +89,7 @@ size_t RunRepository::CreateRunWithGuid(
     statement.BindInt64(3, static_cast<int64_t>(run.deviceId));
     statement.BindInt64(4, static_cast<int64_t>(run.tunerId));
     statement.BindInt(5, static_cast<int>(run.outputFormat));
-    statement.BindOptionalText(6, run.inputData);
+    BindInputId(statement, 6, run.inputId);
     statement.BindText(7, createdAt);
     statement.BindText(8, TimeUnitToName(run.timeUnit));
     statement.Execute();
@@ -101,13 +110,16 @@ bool RunRepository::RunExists(sqlite3* connection, const uuid& guid)
 std::vector<RunSyncRecord> RunRepository::GetRuns(sqlite3* connection, size_t offset, size_t limit)
 {
     Statement statement(connection,
-        "SELECT tuning_run.id, tuning_run.guid, tuning_source.source_fingerprint, tuning_source.name, "
-        "tuning_space.parameter_fingerprint, tuning_space.space_fingerprint, tuning_space.name, "
-        "tuning_run.output_format_id, tuning_run.input_data, tuning_run.created_at, tuning_run.time_unit, " +
+        "SELECT tuning_run.id, tuning_run.guid, tuning_kernel.source_fingerprint, tuning_kernel.name, "
+        "tuning_benchmark.name, tuning_space.parameter_fingerprint, tuning_space.space_fingerprint, tuning_space.name, "
+        "tuning_run.output_format_id, tuning_input.value, tuning_input.description, tuning_run.created_at, "
+        "tuning_run.time_unit, " +
         DeviceAndTunerColumns +
         " FROM tuning_run"
         " JOIN tuning_space ON tuning_space.id = tuning_run.space_id"
-        " JOIN tuning_source ON tuning_source.id = tuning_space.source_id" +
+        " JOIN tuning_kernel ON tuning_kernel.id = tuning_space.kernel_id"
+        " JOIN tuning_benchmark ON tuning_benchmark.id = tuning_kernel.benchmark_id"
+        " LEFT JOIN tuning_input ON tuning_input.id = tuning_run.input_id" +
         DeviceAndTunerJoins +
         "ORDER BY tuning_run.id ASC "
         "LIMIT ? OFFSET ?");
@@ -125,15 +137,17 @@ std::vector<RunSyncRecord> RunRepository::GetRuns(sqlite3* connection, size_t of
         row.runId = statement.GetSizeT(0);
         row.guid = statement.GetUuid(1);
         row.sourceFingerprint = static_cast<size_t>(std::stoull(statement.GetText(2)));
-        row.sourceName = statement.GetOptionalText(3);
-        row.parameterFingerprint = static_cast<size_t>(std::stoull(statement.GetText(4)));
-        row.spaceFingerprint = static_cast<size_t>(std::stoull(statement.GetText(5)));
-        row.spaceName = statement.GetOptionalText(6);
-        row.outputFormat = static_cast<ktt::OutputFormat>(statement.GetInt(7));
-        row.inputData = statement.GetOptionalText(8);
-        row.createdAt = statement.GetText(9);
-        row.timeUnit = TimeUnitFromName(statement.GetText(10));
-        ReadDeviceAndTunerColumns(statement, 11, row.deviceInfo, row.tuner);
+        row.kernelName = statement.GetOptionalText(3);
+        row.benchmarkName = statement.GetText(4);
+        row.parameterFingerprint = static_cast<size_t>(std::stoull(statement.GetText(5)));
+        row.spaceFingerprint = static_cast<size_t>(std::stoull(statement.GetText(6)));
+        row.spaceName = statement.GetOptionalText(7);
+        row.outputFormat = static_cast<ktt::OutputFormat>(statement.GetInt(8));
+        row.inputData = statement.GetOptionalText(9);
+        row.inputDescription = statement.GetOptionalText(10);
+        row.createdAt = statement.GetText(11);
+        row.timeUnit = TimeUnitFromName(statement.GetText(12));
+        ReadDeviceAndTunerColumns(statement, 13, row.deviceInfo, row.tuner);
 
         runs.push_back(std::move(row));
     }
@@ -146,9 +160,10 @@ std::vector<RunQueryResult> RunRepository::GetRunsBySpaceId(
 )
 {
     Statement statement(connection,
-        "SELECT tuning_run.id, tuning_run.guid, tuning_run.input_data, tuning_run.output_format_id, " +
+        "SELECT tuning_run.id, tuning_run.guid, tuning_input.value, tuning_run.output_format_id, " +
         DeviceAndTunerColumns +
-        " FROM tuning_run" +
+        " FROM tuning_run"
+        " LEFT JOIN tuning_input ON tuning_input.id = tuning_run.input_id" +
         DeviceAndTunerJoins +
         "WHERE tuning_run.space_id = ? "
         "ORDER BY tuning_run.id ASC "

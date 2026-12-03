@@ -31,7 +31,7 @@ inline constexpr ktt::Nanoseconds Millisecond = 1'000'000;
 
 // Builds a minimal but valid TuningInfo. The C++ (CPU) compute API is used because it requires neither
 // device extensions nor CUDA compute capabilities, keeping the fixture small. See ValidateTuningInfo:
-// all three fingerprints must be non-zero and the device name/type must be set.
+// all three fingerprints must be non-zero, the benchmark name and the device name/type must be set.
 inline ktt::db::TuningInfo MakeTuningInfo()
 {
     ktt::db::TuningInfo info;
@@ -43,6 +43,7 @@ inline ktt::db::TuningInfo MakeTuningInfo()
     info.spaceInfo.parameterFingerprint = 111;
     info.spaceInfo.sourceFingerprint = 222;
     info.spaceInfo.spaceFingerprint = 333;
+    info.spaceInfo.benchmarkName = "Test benchmark";
     return info;
 }
 

@@ -1,8 +1,8 @@
 #pragma once
 
 // In-memory fake of the ktt-db application API (/ktt-db/app/...) for the remote database parity tests (R8.2). Included
-// only inside the KTT_REMOTE_DATABASE guard. It plays the server behind an HttpClient: it keeps sources, spaces, runs
-// and results in memory and answers the endpoints that RemoteDatabase uses, following the rules documented in the
+// only inside the KTT_REMOTE_DATABASE guard. It plays the server behind an HttpClient: it keeps benchmark and kernel
+// names, kernels, spaces, runs and results in memory and answers the endpoints that RemoteDatabase uses, following the rules documented in the
 // server's OpenAPI (ktt_db.json). One API key sees everything (a single realm). A request that breaks the documented
 // shape gets 400, so a parity test also checks the request bodies. Thread-safe.
 
@@ -17,6 +17,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include <json.hpp>
@@ -65,7 +66,7 @@ public:
                 return SaveRun(request);
             if (method == "POST" && path == "/result/best")
                 return BestResults(request);
-            if (segments.size() >= 3 && segments[0] == "source")
+            if (segments.size() >= 3 && segments[0] == "kernel")
             {
                 const std::string &fingerprint = segments[1];
 
@@ -105,6 +106,13 @@ public:
     }
 
 private:
+    struct Kernel
+    {
+        int64_t id;
+        std::string name;
+        std::string benchmarkName;
+    };
+
     struct Space
     {
         int64_t id;
@@ -127,7 +135,7 @@ private:
         int64_t spaceId;
         json device;
         json tuner;
-        json inputData;
+        json input; // {"id", "value"} of the run's input, or null
         std::string outputFormat;
         std::string timeUnit;
         std::vector<Result> results;
@@ -136,19 +144,20 @@ private:
     std::string m_Prefix;
     mutable std::mutex m_Mutex;
     size_t m_RequestCount = 0;
-    std::map<std::string, int64_t> m_Sources; // fingerprint -> id
+    std::map<std::string, Kernel> m_Kernels; // source fingerprint -> kernel
+    std::map<std::pair<std::string, std::string>, int64_t> m_Inputs; // (benchmark name, value) -> input id
     std::vector<Space> m_Spaces;
     std::vector<Run> m_Runs; // in creation order, which is the server's (created_at, run_id) order here
     int64_t m_NextResultId = 1;
 
     // As the server's EntityName: trimmed, at most 100 characters (not bytes), no U+0000. Trims ASCII whitespace only;
-    // the server trims Unicode whitespace, which the tests do not send.
-    static void CheckName(const std::string &name)
+    // the server trims Unicode whitespace, which the tests do not send. Returns the trimmed name, empty for a blank one.
+    static std::string CheckName(const std::string &name)
     {
         const size_t first = name.find_first_not_of(" \t\n\v\f\r");
 
         if (first == std::string::npos)
-            return;
+            return std::string();
 
         const std::string trimmed = name.substr(first, name.find_last_not_of(" \t\n\v\f\r") - first + 1);
 
@@ -160,6 +169,21 @@ private:
 
         if (characters > 100)
             throw std::invalid_argument("name too long");
+
+        return trimmed;
+    }
+
+    // The default name of a kernel saved without kernel_name: the display name of its compute API.
+    static std::string ComputeApiDisplayName(const std::string &computeApi)
+    {
+        if (computeApi == "opencl")
+            return "OpenCL";
+        if (computeApi == "cuda")
+            return "CUDA";
+        if (computeApi == "vulkan")
+            return "Vulkan";
+
+        return "C++";
     }
 
     static bool HasHeader(const HttpHeaders &headers, const std::string &name)
@@ -258,8 +282,9 @@ private:
         }
     }
 
-    // Checks a TuningInfo and returns its space info.
-    static const json &CheckTuningInfo(const json &info)
+    // Checks a TuningInfo and returns its space info. A save (POST /run) needs a benchmark name; a lookup takes null
+    // (or a name, which it ignores).
+    static const json &CheckTuningInfo(const json &info, const bool isSave)
     {
         CheckDevice(info.at("device"));
 
@@ -275,11 +300,21 @@ private:
         for (const char *key : {"source_fingerprint", "parameter_fingerprint", "space_fingerprint"})
             CheckFingerprint(spaceInfo.at(key).get_ref<const std::string &>());
 
-        for (const char *key : {"source_name", "space_name"})
+        for (const char *key : {"kernel_name", "space_name"})
         {
             if (!spaceInfo.at(key).is_null())
                 CheckName(spaceInfo.at(key).get<std::string>());
         }
+
+        const json &benchmarkName = spaceInfo.at("benchmark_name");
+
+        if (benchmarkName.is_null())
+        {
+            if (isSave)
+                throw std::invalid_argument("benchmark_name is required");
+        }
+        else if (CheckName(benchmarkName.get<std::string>()).empty()) // Not blank once trimmed.
+            throw std::invalid_argument("empty benchmark_name");
 
         return spaceInfo;
     }
@@ -345,7 +380,7 @@ private:
             throw std::invalid_argument("id is not a lowercase UUIDv7");
 
         const json &info = request.at("tuning_info");
-        const json &spaceInfo = CheckTuningInfo(info);
+        const json &spaceInfo = CheckTuningInfo(info, true);
         const std::string format = request.at("output_format").get<std::string>();
         const std::string timeUnit = request.at("time_unit").get<std::string>();
 
@@ -367,7 +402,21 @@ private:
         }
 
         const std::string sourceFingerprint = spaceInfo.at("source_fingerprint").get<std::string>();
-        const auto source = m_Sources.emplace(sourceFingerprint, static_cast<int64_t>(m_Sources.size()) + 1).first;
+
+        // The names apply only to a new kernel; an existing one keeps its name and benchmark.
+        auto kernel = m_Kernels.find(sourceFingerprint);
+
+        if (kernel == m_Kernels.end())
+        {
+            const json &kernelName = spaceInfo.at("kernel_name");
+            const std::string name = kernelName.is_null()
+                ? ComputeApiDisplayName(info.at("device").at("compute_api").get<std::string>())
+                : CheckName(kernelName.get<std::string>());
+
+            kernel = m_Kernels.emplace(sourceFingerprint, Kernel{static_cast<int64_t>(m_Kernels.size()) + 1, name,
+                CheckName(spaceInfo.at("benchmark_name").get<std::string>())}).first;
+        }
+
         const Space *space = FindSpace(sourceFingerprint, spaceInfo.at("parameter_fingerprint").get<std::string>(),
             spaceInfo.at("space_fingerprint").get<std::string>());
 
@@ -387,15 +436,26 @@ private:
             for (auto &result : results)
                 result.id = m_NextResultId++;
 
-            m_Runs.push_back({id, space->id, info.at("device"), info.at("tuner"), info.at("input_data"), format,
-                timeUnit, std::move(results)});
+            // The input belongs to the benchmark the kernel is in, not necessarily the one named in the request.
+            json input = nullptr;
+            const json &inputData = info.at("input_data");
+
+            if (!inputData.is_null())
+            {
+                const auto key = std::make_pair(kernel->second.benchmarkName, inputData.get<std::string>());
+                const auto inputId = m_Inputs.emplace(key, static_cast<int64_t>(m_Inputs.size()) + 1).first->second;
+                input = json{{"id", inputId}, {"value", key.second}};
+            }
+
+            m_Runs.push_back({id, space->id, info.at("device"), info.at("tuner"), std::move(input), format, timeUnit,
+                std::move(results)});
         }
 
         const Run &run = created ? m_Runs.back() : *existing;
 
-        return Ok(json{{"run_id", id}, {"source_id", source->second}, {"space_id", run.spaceId},
+        return Ok(json{{"run_id", id}, {"kernel_id", kernel->second.id}, {"space_id", run.spaceId},
             {"result_count", run.results.size()}, {"realm_ids", json::array({"00000000-0000-4000-8000-000000000001"})},
-            {"source_has_code", false}}, created ? 201 : 200);
+            {"kernel_has_code", false}}, created ? 201 : 200);
     }
 
     // The same device model, or for a CUDA query with both compute capabilities: a CUDA run with the same major and
@@ -421,7 +481,7 @@ private:
     HttpResponse BestResults(const json &request)
     {
         const json &info = request.at("tuning_info");
-        const json &spaceInfo = CheckTuningInfo(info);
+        const json &spaceInfo = CheckTuningInfo(info, false);
         int64_t limit = 50;
         CheckLimit(request, limit);
 
@@ -447,7 +507,7 @@ private:
         if (space == nullptr)
             return Error(404, "space not found");
 
-        return Ok(json{{"space_id", space->id}, {"source_id", m_Sources.at(fingerprint)}});
+        return Ok(json{{"space_id", space->id}, {"kernel_id", m_Kernels.at(fingerprint).id}});
     }
 
     HttpResponse SpaceRuns(const std::string &fingerprint, const int64_t spaceId,
@@ -476,7 +536,8 @@ private:
             if (runs.size() == limit)
                 break;
 
-            runs.push_back(json{{"run_id", run.id}, {"input_data", run.inputData}, {"device", run.device},
+            runs.push_back(json{{"run_id", run.id}, {"input_data", run.input.is_null() ? json(nullptr) : run.input.at("value")},
+                {"device", run.device},
                 {"tuner", run.tuner}, {"output_format", run.outputFormat}, {"time_unit", run.timeUnit},
                 {"created_at", "2026-11-06T10:00:00Z"}});
         }
@@ -537,10 +598,12 @@ private:
         }
 
         if (runCount == 0)
-            return Error(404, "source not found");
+            return Error(404, "kernel not found");
+
+        const Kernel &kernel = m_Kernels.at(fingerprint);
 
         return Ok(json{{"space_count", spaces.size()}, {"device_count", devices.size()}, {"run_count", runCount},
-            {"result_count", resultCount}});
+            {"result_count", resultCount}, {"benchmark_name", kernel.benchmarkName}, {"kernel_name", kernel.name}});
     }
 };
 

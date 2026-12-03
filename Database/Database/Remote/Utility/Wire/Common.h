@@ -82,6 +82,13 @@ json ConfigurationToJson(const Configuration &configuration);
  */
 Configuration ConfigurationFromJson(const json &configuration);
 
+/** @fn std::optional<std::string> InputValueFromJson(const json& object, const char* key)
+ * Reads the value of a run's input, sent as {"id": ..., "value": "..."} (an input of the kernel's benchmark).
+ * @return The input's value, or std::nullopt when the field is missing or null (a run without input data).
+ * @throw KttException If the field is neither null nor an object with a string value.
+ */
+std::optional<std::string> InputValueFromJson(const json &object, const char *key);
+
 /** @fn json OptionalToJson(const std::optional<T>& value)
  * @return The value, or null when there is none.
  */

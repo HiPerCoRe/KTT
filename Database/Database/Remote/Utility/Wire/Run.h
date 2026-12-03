@@ -55,12 +55,12 @@ struct SaveRunRequest
 };
 
 /** @struct SaveRunResponse
- * The response to POST /run (SaveRunResponse in ktt_db.json). Read leniently: the results are saved by then, so a
- * missing or malformed source_has_code is std::nullopt rather than an error.
+ * The response to POST /run (SaveRunResponse in ktt_db.json), of which only kernel_has_code is read. Read leniently:
+ * the results are saved by then, so a missing or malformed kernel_has_code is std::nullopt rather than an error.
  */
 struct SaveRunResponse
 {
-    std::optional<bool> sourceHasCode;
+    std::optional<bool> kernelHasCode;
 };
 
 void to_json(json &target, const ResultIn &result);

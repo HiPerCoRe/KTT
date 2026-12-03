@@ -53,6 +53,7 @@ public:
 
         cout << "Using ktt-db server " << ktt::db::RemoteDatabase::GetHost() << endl;
 
+        // Lookups do not need a benchmark name (it is sent as null).
         const auto tuningInfo = m_tuner->GetDatabaseTuningInfo(m_kernel);
         const string inputData = GetInputData();
 
@@ -60,10 +61,11 @@ public:
          * --- Remote database: what does the server know about this kernel? ---
          */
         // Counts cover only the runs the API key can see.
-        if (const auto stats = db.GetStatsForSource(tuningInfo.spaceInfo.sourceFingerprint))
+        if (const auto stats = db.GetStatsForKernel(tuningInfo.spaceInfo.sourceFingerprint))
         {
             cout << "Server has " << stats->runCount << " run(s) with " << stats->resultCount
-                 << " result(s) of this kernel on " << stats->deviceCount << " device(s)." << endl;
+                 << " result(s) of this kernel (" << stats->name.value_or("unnamed") << " in benchmark "
+                 << stats->benchmarkName << ") on " << stats->deviceCount << " device(s)." << endl;
         }
         else
         {
@@ -97,9 +99,9 @@ public:
         // The same kind of selection as the predicate query above, written as a filter and run on the server in one
         // request. Fingerprints are string literals in the filter language.
         ktt::db::ResultQuery resultQuery;
-        resultQuery.filter = "source/fingerprint eq '" + to_string(tuningInfo.spaceInfo.sourceFingerprint) + "'" 
-                           + "and space/fingerprint eq '" + to_string(tuningInfo.spaceInfo.spaceFingerprint) + "'"
-                           + " and run/input_data eq '" + inputData + "'";
+        resultQuery.filter = "kernel/fingerprint eq '" + to_string(tuningInfo.spaceInfo.sourceFingerprint) + "'"
+                           + " and space/fingerprint eq '" + to_string(tuningInfo.spaceInfo.spaceFingerprint) + "'"
+                           + " and input/value eq '" + inputData + "'";
         resultQuery.orderBy = "duration asc";
         resultQuery.top = 5;
         resultQuery.includeResult = false; // the configuration and durations are enough here
@@ -145,10 +147,11 @@ public:
          * --- Remote database: save this run's results ---
          */
         // Needs a key with write access. The run is linked to every realm of the key. The names are applied only
-        // when the source or space first appears in a realm.
+        // when the kernel or space first appears in a realm. The kernel gets no explicit name, so the server names it
+        // after its compute API (CUDA, OpenCL or C++) and puts it into the benchmark, which a save requires.
         auto save = m_tuner->GetDatabaseTuningInfo(m_kernel);
         save.inputData = inputData;
-        save.spaceInfo.sourceName = "CoulombSum3d";
+        save.spaceInfo.benchmarkName = BenchmarkName;
         // The tuning space differs per compute API (see InitTuningSpace), so the space name says which one it is.
         save.spaceInfo.spaceName = m_computeApi == ktt::ComputeApi::CUDA ? "CoulombSum3d CUDA"
                                  : m_computeApi == ktt::ComputeApi::OpenCL ? "CoulombSum3d OpenCL"
