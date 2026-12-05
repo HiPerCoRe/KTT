@@ -19,7 +19,7 @@ struct SourceDefinitionIn
 };
 
 /** @struct SaveSourceCodeRequest
- * The body of PUT /kernel/{source_fingerprint}/code (SaveSourceCodeRequest in ktt_db.json).
+ * The body of PUT /kernel/{kernel_fingerprint}/code (SaveSourceCodeRequest in ktt_db.json).
  */
 struct SaveSourceCodeRequest
 {

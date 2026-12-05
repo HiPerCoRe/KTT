@@ -158,7 +158,7 @@ void SaveScenario(const Pair &pair)
 
     // Another kernel.
     auto otherSource = cpu;
-    otherSource.spaceInfo.sourceFingerprint = 999;
+    otherSource.spaceInfo.kernelFingerprint = 999;
     pair.Save(otherSource, {MakeResult("other", 64, 1 * Millisecond), MakeResult("other", 32, 2 * Millisecond)});
 }
 
@@ -186,7 +186,7 @@ TEST_CASE("Remote and local SimpleGetBestResults agree", "[Database][Remote][Par
 
     // An unknown kernel and an unknown space give nothing on both.
     auto unknown = MakeTuningInfo();
-    unknown.spaceInfo.sourceFingerprint = 12345;
+    unknown.spaceInfo.kernelFingerprint = 12345;
     REQUIRE(pair.remote.SimpleGetBestResults(unknown).empty());
     REQUIRE(pair.local.SimpleGetBestResults(unknown).empty());
     unknown = MakeTuningInfo();
@@ -370,7 +370,7 @@ TEST_CASE("Remote and local keep the benchmark and share inputs like the server"
     pair.Save(cpp, {MakeResult("cpp", 64, 3 * Millisecond)});
 
     auto openCl = WithDevice(OpenClDevice(), "atoms=4096");
-    openCl.spaceInfo.sourceFingerprint = 999;
+    openCl.spaceInfo.kernelFingerprint = 999;
     openCl.spaceInfo.benchmarkName = "CoulombSum3d";
     pair.Save(openCl, {MakeResult("opencl", 64, 2 * Millisecond)});
 

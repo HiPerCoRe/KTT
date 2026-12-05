@@ -29,7 +29,7 @@ struct TunerInfo
  */
 struct TuningSpaceInfo
 {
-    size_t sourceFingerprint{};
+    size_t kernelFingerprint{};
     size_t parameterFingerprint{};
     size_t spaceFingerprint{};
     std::optional<std::string> kernelName;

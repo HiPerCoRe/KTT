@@ -51,7 +51,7 @@ struct RunSyncRecord
 {
     size_t runId{}; ///< Database ID of the run in the originating database (used to fetch its results).
     uuid guid{}; ///< Globally unique identifier of the run, used to detect duplicates across databases.
-    size_t sourceFingerprint{}; ///< Source fingerprint of the owning kernel.
+    size_t kernelFingerprint{}; ///< Kernel fingerprint of the owning kernel.
     std::optional<std::string> kernelName; ///< Name of the owning kernel, preserved when copying the run.
     std::string benchmarkName; ///< Name of the benchmark of the owning kernel, preserved when copying the run.
     size_t parameterFingerprint{}; ///< Parameter fingerprint of the owning tuning space.

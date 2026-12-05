@@ -64,7 +64,7 @@ Open a `Database` (default location `~/.local/share/ktt/ktt.db` on Linux, or `$X
 - `SimpleGetBestResults` returns the fastest stored results for that tuning problem on a matching device (see below).
 - `GetBestResults` takes a `GetBestResultsQuery` with optional device and input-data predicates for fine-grained filtering.
 - `GetStatsForKernel` returns aggregate counts (spaces, devices, runs, results), the name of a kernel and the name of
-  its benchmark, for a source fingerprint.
+  its benchmark, for a kernel fingerprint.
 
 `SimpleGetBestResults` and `GetBestResults` return the results fastest first, up to the given limit. Both order by the
 kernel duration stored when the result was saved (`tuning_result.duration`: `KernelResult::GetKernelDuration` at save
@@ -107,7 +107,7 @@ share one input row.
 ## Benchmarks, kernels and names
 
 The stored data is grouped as benchmark → kernel → space → run → result. A benchmark is a named problem (for example
-`CoulombSum3d`). A kernel is one implementation of it, identified by its source fingerprint, so a CUDA and an OpenCL
+`CoulombSum3d`). A kernel is one implementation of it, identified by its kernel fingerprint, so a CUDA and an OpenCL
 implementation of the same problem are two kernels of one benchmark. A tuning space is identified by its fingerprints.
 
 `TuningInfo::spaceInfo` carries the names:
@@ -225,7 +225,7 @@ The durations of a loaded result are read in the time unit the run was saved wit
 
 `QueryResults` searches every result the API key can see, across kernels, spaces and runs, with the same filter
 language as the web app's query page (`query.md` in the ktt-db docs). It returns one page of results, each with its
-run id, input value, device, kernel source fingerprint and (unless `includeResult` is `false`) the stored result.
+run id, input value, device, kernel fingerprint and (unless `includeResult` is `false`) the stored result.
 
 ```cpp
 ktt::db::ResultQuery query;
@@ -293,22 +293,22 @@ The web app shows the source code of a kernel only when it was uploaded. `SaveSo
 
 ```cpp
 db.SaveResults(tuningInfo, results);
-db.SaveSourceCode(tuningInfo.spaceInfo.sourceFingerprint, tuner.GetKernelSources(kernel));
+db.SaveSourceCode(tuningInfo.spaceInfo.kernelFingerprint, tuner.GetKernelSources(kernel));
 ```
 
-- **Upload once per kernel.** The server keeps one copy of the code per kernel (source fingerprint), for every realm, and
+- **Upload once per kernel.** The server keeps one copy of the code per kernel (kernel fingerprint), for every realm, and
   never changes it. `SaveSourceCode` returns `true` when it stored the code and `false` when the server already had
   it (also when only the names differ). A run of the kernel must be saved first; otherwise the server answers `404`
   and `SaveSourceCode` throws.
 - **The code must match the fingerprint.** Pass the kernel's definitions unchanged and in their order. The client
-  recomputes the source fingerprint and throws before sending anything if it differs; the server checks it again.
+  recomputes the kernel fingerprint and throws before sending anything if it differs; the server checks it again.
   The sources are sent byte for byte (line endings and whitespace included); the names are informational.
 - **Limits**, checked before the request: 1 to 32 definitions, each source at most 1 MiB and all of them at most
   4 MiB, each name at most 1 KiB (UTF-8 bytes), valid UTF-8 without the character U+0000, and a request body of at
   most 5 MiB with its JSON escaping.
 - **Automatically after a save:** with `RemoteDatabaseOptions::sourceCodeProvider` set, `SaveResults` uploads the
   code when the server answers that it has none for the saved kernel
-  (`kernel_has_code` is `false`). The code is uploaded to `/ktt-db/app/kernel/{source_fingerprint}/code`. `MakeSourceCodeProvider(tuner, kernels)`
+  (`kernel_has_code` is `false`). The code is uploaded to `/ktt-db/app/kernel/{kernel_fingerprint}/code`. `MakeSourceCodeProvider(tuner, kernels)`
   makes a provider that serves the given kernels of a tuner (the tuner must outlive the database). A failed upload
   only logs a warning: the results are saved either way.
 
@@ -318,5 +318,5 @@ options.sourceCodeProvider = ktt::db::MakeSourceCodeProvider(tuner, {kernel});
 const ktt::db::RemoteDatabase db(options);   // or db(apiKey, options)
 ```
 
-The test vectors of the source fingerprint, which the server computes the same way, are in
-[Tests/Database/Utility/SourceFingerprintVectors.json](../Tests/Database/Utility/SourceFingerprintVectors.json).
+The test vectors of the kernel fingerprint, which the server computes the same way, are in
+[Tests/Database/Utility/KernelFingerprintVectors.json](../Tests/Database/Utility/KernelFingerprintVectors.json).

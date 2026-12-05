@@ -66,7 +66,7 @@ Both classes implement `ktt::db::IDatabase`, so a function that takes a
 ### Describe the tuning problem
 
 Needed for getting and saving results. `GetDatabaseTuningInfo` produces the
-`TuningInfo` that keys those operations — it carries the source fingerprint,
+`TuningInfo` that keys those operations — it carries the kernel fingerprint,
 tuning-space info and device info. Lookups do not need a benchmark name, so
 the example uses it as it is:
 
@@ -203,7 +203,7 @@ From [Database/Local/Database.h](Database/Local/Database.h):
 | `SaveResults(tuningInfo, results, options = {})` | Persist a run's `KernelResult`s with the active time unit; `spaceInfo.benchmarkName` must not be empty. |
 | `SimpleGetBestResults(tuningInfo, limit = 50)` | Fastest stored results for a tuning problem on a matching device; the benchmark name is ignored and may be empty. |
 | `GetBestResults(query)` | Best results with device / input-data predicates. |
-| `GetStatsForKernel(sourceFingerprint)` | Aggregate counts (spaces, devices, runs, results), the kernel name and the benchmark name; `std::nullopt` if unknown. |
+| `GetStatsForKernel(kernelFingerprint)` | Aggregate counts (spaces, devices, runs, results), the kernel name and the benchmark name; `std::nullopt` if unknown. |
 | `SyncFrom(const Database&)` | Merge runs from another DB (path, in-memory or connection) by GUID; returns count added. |
 
 `Database` implements [Database/IDatabase.h](Database/IDatabase.h), which has
@@ -216,7 +216,7 @@ From [Database/Local/Database.h](Database/Local/Database.h):
 | `RemoteDatabase(options = {})`, `RemoteDatabase(apiKey, options = {})` | Client for the ktt-db server fixed at build time (`GetHost()`); the first reads the API key from the key file (`GetDefaultApiKeyPath()`). Does not contact the server. `RemoteDatabaseOptions` sets timeouts, retries and TLS. |
 | `SaveResults`, `SimpleGetBestResults`, `GetBestResults`, `GetStatsForKernel` | As for `Database`, on the server; the differences are listed in [README.md](README.md#remote-database). |
 | `QueryResults(query)` | Remote only: one page of the results matching a filter over everything the API key can see, with run, device, kernel and input; see [README.md](README.md#result-query-remote-only). |
-| `SaveSourceCode(sourceFingerprint, definitions)` | Upload the kernel source code for the web app (from `Tuner::GetKernelSources`); `true` if stored now, `false` if the server had it. See [README.md](README.md#kernel-source-code). |
+| `SaveSourceCode(kernelFingerprint, definitions)` | Upload the kernel source code for the web app (from `Tuner::GetKernelSources`); `true` if stored now, `false` if the server had it. See [README.md](README.md#kernel-source-code). |
 | `MakeSourceCodeProvider(tuner, kernels)` | A `RemoteDatabaseOptions::sourceCodeProvider`, so that `SaveResults` uploads the code of these kernels when the server has none. |
 
 ### Reading stats for a kernel
@@ -224,7 +224,7 @@ From [Database/Local/Database.h](Database/Local/Database.h):
 Not exercised by the example, but shown in [README.md](README.md):
 
 ```cpp
-const auto stats = db.GetStatsForKernel(tuningInfo.spaceInfo.sourceFingerprint);
+const auto stats = db.GetStatsForKernel(tuningInfo.spaceInfo.kernelFingerprint);
 if (stats)
 {
     const nlohmann::json statsJson = *stats;

@@ -83,7 +83,7 @@ TEST_CASE("Database stores the benchmark, kernel and space name of a new run", "
         "WHERE tuning_benchmark.name = 'GEMM'") == 1);
 
     // The names are also exposed through the public statistics API.
-    const auto stats = db.GetStatsForKernel(tuningInfo.spaceInfo.sourceFingerprint);
+    const auto stats = db.GetStatsForKernel(tuningInfo.spaceInfo.kernelFingerprint);
     REQUIRE(stats.has_value());
     REQUIRE(stats->name == "My GEMM kernel");
     REQUIRE(stats->benchmarkName == "GEMM");
@@ -121,7 +121,7 @@ TEST_CASE("Database names a kernel saved without a name after its compute API", 
         db.SaveResults(tuningInfo, {MakeResult("simpleKernel", 64, 5 * Millisecond)});
 
         REQUIRE(QueryOptionalText(connection.handle, "SELECT name FROM tuning_kernel") == name);
-        REQUIRE(db.GetStatsForKernel(tuningInfo.spaceInfo.sourceFingerprint).value().name == name);
+        REQUIRE(db.GetStatsForKernel(tuningInfo.spaceInfo.kernelFingerprint).value().name == name);
         // The space name has no default.
         REQUIRE(QueryOptionalText(connection.handle, "SELECT name FROM tuning_space") == std::nullopt);
     }
@@ -168,8 +168,8 @@ TEST_CASE("Database ignores the benchmark name for an existing kernel", "Databas
 
     REQUIRE(QueryInt(connection.handle, "SELECT COUNT(*) FROM tuning_benchmark") == 1);
     REQUIRE(QueryOptionalText(connection.handle, "SELECT name FROM tuning_benchmark") == "CoulombSum3d");
-    REQUIRE(db.GetStatsForKernel(first.spaceInfo.sourceFingerprint).value().benchmarkName == "CoulombSum3d");
-    REQUIRE(db.GetStatsForKernel(first.spaceInfo.sourceFingerprint).value().runCount == 2);
+    REQUIRE(db.GetStatsForKernel(first.spaceInfo.kernelFingerprint).value().benchmarkName == "CoulombSum3d");
+    REQUIRE(db.GetStatsForKernel(first.spaceInfo.kernelFingerprint).value().runCount == 2);
 }
 
 TEST_CASE("Database groups kernels with different fingerprints under one benchmark", "Database")
@@ -181,9 +181,9 @@ TEST_CASE("Database groups kernels with different fingerprints under one benchma
     cpp.spaceInfo.benchmarkName = "CoulombSum3d";
     db.SaveResults(cpp, {MakeResult("simpleKernel", 64, 5 * Millisecond)});
 
-    // Another version of the computation: a different source fingerprint, the same benchmark name.
+    // Another version of the computation: a different kernel fingerprint, the same benchmark name.
     auto cuda = MakeTuningInfo();
-    cuda.spaceInfo.sourceFingerprint = 999;
+    cuda.spaceInfo.kernelFingerprint = 999;
     cuda.spaceInfo.benchmarkName = "CoulombSum3d";
     cuda.device.computeApi = ktt::ComputeApi::CUDA;
     cuda.device.cudaComputeCapabilityMajor = 8;
@@ -193,8 +193,8 @@ TEST_CASE("Database groups kernels with different fingerprints under one benchma
     REQUIRE(QueryInt(connection.handle, "SELECT COUNT(*) FROM tuning_benchmark") == 1);
     REQUIRE(QueryInt(connection.handle, "SELECT COUNT(DISTINCT benchmark_id) FROM tuning_kernel") == 1);
     REQUIRE(QueryInt(connection.handle, "SELECT COUNT(*) FROM tuning_kernel") == 2);
-    REQUIRE(db.GetStatsForKernel(cpp.spaceInfo.sourceFingerprint).value().name == "C++");
-    REQUIRE(db.GetStatsForKernel(cuda.spaceInfo.sourceFingerprint).value().name == "CUDA");
+    REQUIRE(db.GetStatsForKernel(cpp.spaceInfo.kernelFingerprint).value().name == "C++");
+    REQUIRE(db.GetStatsForKernel(cuda.spaceInfo.kernelFingerprint).value().name == "CUDA");
 }
 
 TEST_CASE("Database rejects an empty benchmark name on save", "Database")
@@ -235,7 +235,7 @@ TEST_CASE("Database sync copies the benchmark, kernel and space names", "Databas
     const ktt::db::Database db(connection.handle);
     REQUIRE(db.SyncFrom(ktt::db::Database(path)) == 1);
 
-    const auto stats = db.GetStatsForKernel(tuningInfo.spaceInfo.sourceFingerprint);
+    const auto stats = db.GetStatsForKernel(tuningInfo.spaceInfo.kernelFingerprint);
     REQUIRE(stats.has_value());
     REQUIRE(stats->name == "Synced kernel");
     REQUIRE(stats->benchmarkName == "Synced benchmark");
@@ -267,7 +267,7 @@ TEST_CASE("Database sync keeps the benchmark of a kernel that already exists", "
 
     REQUIRE(db.SyncFrom(ktt::db::Database(path)) == 1);
 
-    const auto stats = db.GetStatsForKernel(local.spaceInfo.sourceFingerprint);
+    const auto stats = db.GetStatsForKernel(local.spaceInfo.kernelFingerprint);
     REQUIRE(stats->runCount == 2);
     REQUIRE(stats->benchmarkName == "Local benchmark");
     REQUIRE(stats->name == "C++");

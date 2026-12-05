@@ -1,6 +1,6 @@
 #include <catch.hpp>
 
-// R8.3: KTT's source fingerprint of the test vectors in SourceFingerprintVectors.json (R6.4), the values the ktt-db
+// R8.3: KTT's kernel fingerprint of the test vectors in KernelFingerprintVectors.json (R6.4), the values the ktt-db
 // backend computes as well. Not remote-specific: the fingerprint is KTT's, so this runs in every build.
 
 #include <cstddef>
@@ -23,7 +23,7 @@ const std::string VectorsPrefix = "";
 const std::string VectorsPrefix = "../";
 #endif
 
-const std::string VectorsFile = VectorsPrefix + "../Tests/Database/Utility/SourceFingerprintVectors.json";
+const std::string VectorsFile = VectorsPrefix + "../Tests/Database/Utility/KernelFingerprintVectors.json";
 
 nlohmann::json LoadVectors()
 {
@@ -50,7 +50,7 @@ size_t FingerprintOfSources(const std::vector<std::string> &sources)
 
 } // namespace
 
-TEST_CASE("The source fingerprint test vectors match KTT's fingerprint", "[Database][SourceFingerprint]")
+TEST_CASE("The kernel fingerprint test vectors match KTT's fingerprint", "[Database][KernelFingerprint]")
 {
     const nlohmann::json vectors = LoadVectors();
     REQUIRE(vectors.at("vectors").size() == 8);
@@ -67,7 +67,7 @@ TEST_CASE("The source fingerprint test vectors match KTT's fingerprint", "[Datab
     }
 }
 
-TEST_CASE("The source fingerprint test vectors have the expected values", "[Database][SourceFingerprint]")
+TEST_CASE("The kernel fingerprint test vectors have the expected values", "[Database][KernelFingerprint]")
 {
     // The same values as the JSON file, written out, so that a change of the file or of the fingerprint fails here.
     const std::string a = "__kernel void a(__global float* x) { x[0] = 1.0f; }\n";

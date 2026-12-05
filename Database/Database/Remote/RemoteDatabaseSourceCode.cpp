@@ -27,7 +27,7 @@ namespace
 
 using json = nlohmann::json;
 
-// The server's limits for PUT /kernel/{source_fingerprint}/code (endpoints.md). Sizes are UTF-8 bytes.
+// The server's limits for PUT /kernel/{kernel_fingerprint}/code (endpoints.md). Sizes are UTF-8 bytes.
 constexpr size_t MinDefinitions = 1;
 constexpr size_t MaxDefinitions = 32;
 constexpr size_t MaxSourceBytes = 1024 * 1024;
@@ -148,7 +148,7 @@ void CheckDefinitions(const std::string &operation, const std::vector<SourceDefi
 
 } // namespace
 
-size_t GetSourceFingerprint(const std::vector<SourceDefinition> &definitions)
+size_t GetKernelFingerprint(const std::vector<SourceDefinition> &definitions)
 {
     // The loop of FingerprintUtility::GetFingerprintOfDefinitions, over the sources instead of KernelDefinitions.
     size_t fingerprint = 0;
@@ -159,17 +159,17 @@ size_t GetSourceFingerprint(const std::vector<SourceDefinition> &definitions)
     return fingerprint;
 }
 
-bool RemoteDatabase::SaveSourceCode(const size_t sourceFingerprint, const std::vector<SourceDefinition> &definitions) const
+bool RemoteDatabase::SaveSourceCode(const size_t kernelFingerprint, const std::vector<SourceDefinition> &definitions) const
 {
     static const std::string Operation = "RemoteDatabase::SaveSourceCode";
     CheckDefinitions(Operation, definitions);
 
     // A mismatch is a bug in the caller (other or reordered definitions, or changed text), and the server would reject
     // the code anyway.
-    if (const size_t fingerprint = GetSourceFingerprint(definitions); fingerprint != sourceFingerprint)
+    if (const size_t fingerprint = GetKernelFingerprint(definitions); fingerprint != kernelFingerprint)
     {
-        throw KttException(Operation + ": the sources have the source fingerprint " + wire::FingerprintToString(fingerprint)
-            + ", not " + wire::FingerprintToString(sourceFingerprint) + "; pass the kernel's definitions unchanged and in their "
+        throw KttException(Operation + ": the sources have the kernel fingerprint " + wire::FingerprintToString(fingerprint)
+            + ", not " + wire::FingerprintToString(kernelFingerprint) + "; pass the kernel's definitions unchanged and in their "
             "order (Tuner::GetKernelSources)");
     }
 
@@ -187,7 +187,7 @@ bool RemoteDatabase::SaveSourceCode(const size_t sourceFingerprint, const std::v
         }
 
         // The code is immutable on the server, so a repeated PUT is safe: it answers 200 and changes nothing.
-        CallRemote(*m_Client, Operation, "PUT", "/kernel/" + wire::FingerprintToString(sourceFingerprint) + "/code", &body,
+        CallRemote(*m_Client, Operation, "PUT", "/kernel/" + wire::FingerprintToString(kernelFingerprint) + "/code", &body,
             false, &status);
     });
 
@@ -195,12 +195,12 @@ bool RemoteDatabase::SaveSourceCode(const size_t sourceFingerprint, const std::v
 }
 
 void UploadMissingSourceCode(const RemoteDatabase &database, const SourceCodeProvider &provider,
-    const size_t sourceFingerprint, const std::optional<bool> kernelHasCode)
+    const size_t kernelFingerprint, const std::optional<bool> kernelHasCode)
 {
     if (!provider)
         return;
 
-    const std::string kernel = "kernel " + wire::FingerprintToString(sourceFingerprint);
+    const std::string kernel = "kernel " + wire::FingerprintToString(kernelFingerprint);
     if (!kernelHasCode.has_value())
     {
         Logger::LogWarning("RemoteDatabase::SaveResults: the results were saved, but the response does not say whether "
@@ -213,7 +213,7 @@ void UploadMissingSourceCode(const RemoteDatabase &database, const SourceCodePro
 
     try
     {
-        const auto definitions = provider(sourceFingerprint);
+        const auto definitions = provider(kernelFingerprint);
 
         if (!definitions.has_value())
         {
@@ -222,7 +222,7 @@ void UploadMissingSourceCode(const RemoteDatabase &database, const SourceCodePro
             return;
         }
 
-        if (database.SaveSourceCode(sourceFingerprint, *definitions))
+        if (database.SaveSourceCode(kernelFingerprint, *definitions))
             Logger::LogInfo("RemoteDatabase::SaveResults: uploaded the code of " + kernel);
     }
     catch (const std::exception &error)
@@ -239,7 +239,7 @@ void UploadMissingSourceCode(const RemoteDatabase &database, const SourceCodePro
 
 SourceCodeProvider MakeSourceCodeProvider(const Tuner &tuner, std::vector<KernelId> kernels)
 {
-    return [&tuner, kernels = std::move(kernels)](const size_t sourceFingerprint)
+    return [&tuner, kernels = std::move(kernels)](const size_t kernelFingerprint)
         -> std::optional<std::vector<SourceDefinition>>
     {
         for (const KernelId kernel : kernels)
@@ -247,7 +247,7 @@ SourceCodeProvider MakeSourceCodeProvider(const Tuner &tuner, std::vector<Kernel
             // Empty (with an error logged by the tuner) for a kernel that no longer exists.
             auto definitions = tuner.GetKernelSources(kernel);
 
-            if (!definitions.empty() && GetSourceFingerprint(definitions) == sourceFingerprint)
+            if (!definitions.empty() && GetKernelFingerprint(definitions) == kernelFingerprint)
                 return definitions;
         }
 

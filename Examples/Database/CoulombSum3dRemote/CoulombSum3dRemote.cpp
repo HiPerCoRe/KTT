@@ -61,7 +61,7 @@ public:
          * --- Remote database: what does the server know about this kernel? ---
          */
         // Counts cover only the runs the API key can see.
-        if (const auto stats = db.GetStatsForKernel(tuningInfo.spaceInfo.sourceFingerprint))
+        if (const auto stats = db.GetStatsForKernel(tuningInfo.spaceInfo.kernelFingerprint))
         {
             cout << "Server has " << stats->runCount << " run(s) with " << stats->resultCount
                  << " result(s) of this kernel (" << stats->name.value_or("unnamed") << " in benchmark "
@@ -99,7 +99,7 @@ public:
         // The same kind of selection as the predicate query above, written as a filter and run on the server in one
         // request. Fingerprints are string literals in the filter language.
         ktt::db::ResultQuery resultQuery;
-        resultQuery.filter = "kernel/fingerprint eq '" + to_string(tuningInfo.spaceInfo.sourceFingerprint) + "'"
+        resultQuery.filter = "kernel/fingerprint eq '" + to_string(tuningInfo.spaceInfo.kernelFingerprint) + "'"
                            + " and space/fingerprint eq '" + to_string(tuningInfo.spaceInfo.spaceFingerprint) + "'"
                            + " and input/value eq '" + inputData + "'";
         resultQuery.orderBy = "duration asc";

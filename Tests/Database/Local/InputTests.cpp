@@ -66,7 +66,7 @@ std::optional<std::string> BenchmarkOfInput(sqlite3 *connection, const std::stri
 ktt::db::TuningInfo CudaTuningInfo()
 {
     auto info = MakeTuningInfo();
-    info.spaceInfo.sourceFingerprint = 444;
+    info.spaceInfo.kernelFingerprint = 444;
     info.device.name = "Test GPU";
     info.device.type = "GPU";
     info.device.computeApi = ktt::ComputeApi::CUDA;
@@ -78,7 +78,7 @@ ktt::db::TuningInfo CudaTuningInfo()
 ktt::db::TuningInfo OpenClTuningInfo()
 {
     auto info = MakeTuningInfo();
-    info.spaceInfo.sourceFingerprint = 555;
+    info.spaceInfo.kernelFingerprint = 555;
     info.device.name = "Test GPU";
     info.device.type = "GPU";
     info.device.computeApi = ktt::ComputeApi::OpenCL;

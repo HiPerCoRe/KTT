@@ -45,7 +45,7 @@ TEST_CASE("RemoteDatabase saves and reads results on a ktt-db server", "[.integr
     std::random_device random;
     std::uniform_int_distribution<size_t> fingerprints(1, SIZE_MAX);
     auto info = MakeTuningInfo();
-    info.spaceInfo.sourceFingerprint = fingerprints(random);
+    info.spaceInfo.kernelFingerprint = fingerprints(random);
     info.spaceInfo.parameterFingerprint = fingerprints(random);
     info.spaceInfo.spaceFingerprint = fingerprints(random);
     info.spaceInfo.kernelName = "ktt integration test";
@@ -58,7 +58,7 @@ TEST_CASE("RemoteDatabase saves and reads results on a ktt-db server", "[.integr
 
     try
     {
-        initialStats = db.GetStatsForKernel(info.spaceInfo.sourceFingerprint);
+        initialStats = db.GetStatsForKernel(info.spaceInfo.kernelFingerprint);
     }
     catch (const ktt::KttException &exception)
     {
@@ -95,7 +95,7 @@ TEST_CASE("RemoteDatabase saves and reads results on a ktt-db server", "[.integr
     REQUIRE(filtered.size() == 3);
     REQUIRE(filtered[2].GetKernelDuration() == 3 * Millisecond);
 
-    const auto stats = db.GetStatsForKernel(info.spaceInfo.sourceFingerprint);
+    const auto stats = db.GetStatsForKernel(info.spaceInfo.kernelFingerprint);
     REQUIRE(stats.has_value());
     REQUIRE(stats->spaceCount == 1);
     REQUIRE(stats->deviceCount == 1);

@@ -200,7 +200,7 @@ TEST_CASE("SaveResults posts the run with a UUIDv7 id and the documented body", 
     REQUIRE(body.at("time_unit") == "microseconds");
 
     const json &info = body.at("tuning_info");
-    REQUIRE(info.at("space_info") == json{{"source_fingerprint", "222"}, {"parameter_fingerprint", "111"},
+    REQUIRE(info.at("space_info") == json{{"kernel_fingerprint", "222"}, {"parameter_fingerprint", "111"},
         {"space_fingerprint", "333"}, {"kernel_name", nullptr}, {"benchmark_name", "Test benchmark"},
         {"space_name", nullptr}});
     REQUIRE(info.at("device") == DeviceJson());
@@ -241,7 +241,7 @@ TEST_CASE("SaveResults sends the names, the input data and a full device", "[Dat
     info.spaceInfo.kernelName = "coulomb_sum_3d";
     info.spaceInfo.benchmarkName = "CoulombSum3d";
     info.spaceInfo.spaceName = "default";
-    info.spaceInfo.sourceFingerprint = 14695981039346656037ULL;
+    info.spaceInfo.kernelFingerprint = 14695981039346656037ULL;
     info.inputData = "atoms=4096";
     info.device.name = "NVIDIA GeForce RTX 3090";
     info.device.vendor = "NVIDIA";
@@ -257,7 +257,7 @@ TEST_CASE("SaveResults sends the names, the input data and a full device", "[Dat
 
     const json body = Body(fixture.Requests().at(0));
     const json &spaceInfo = body.at("tuning_info").at("space_info");
-    REQUIRE(spaceInfo.at("source_fingerprint") == "14695981039346656037");
+    REQUIRE(spaceInfo.at("kernel_fingerprint") == "14695981039346656037");
     REQUIRE(spaceInfo.at("kernel_name") == "coulomb_sum_3d");
     REQUIRE(spaceInfo.at("benchmark_name") == "CoulombSum3d");
     REQUIRE(spaceInfo.at("space_name") == "default");
@@ -300,7 +300,7 @@ TEST_CASE("SaveResults validates the TuningInfo before any request", "[Database]
     Fixture fixture;
     const auto db = fixture.MakeDatabase();
     auto info = MakeTuningInfo();
-    info.spaceInfo.sourceFingerprint = 0;
+    info.spaceInfo.kernelFingerprint = 0;
 
     REQUIRE_THROWS_AS(db.SaveResults(info, {}), ktt::KttException);
     REQUIRE_THROWS_AS(db.SimpleGetBestResults(info), ktt::KttException);
@@ -531,7 +531,7 @@ TEST_CASE("GetBestResults returns nothing for an unknown space", "[Database][Rem
     Fixture fixture;
     const auto db = fixture.MakeDatabase();
     auto info = MakeTuningInfo();
-    info.spaceInfo.sourceFingerprint = 14695981039346656037ULL;
+    info.spaceInfo.kernelFingerprint = 14695981039346656037ULL;
 
     fixture.http->EnqueueResponse(404, R"({"error":"space not found"})");
     REQUIRE(db.GetBestResults(GetBestResultsQuery{info.spaceInfo, std::nullopt, std::nullopt, 10}).empty());

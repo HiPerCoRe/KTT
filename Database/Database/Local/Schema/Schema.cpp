@@ -115,12 +115,12 @@ CREATE TABLE IF NOT EXISTS tuning_input
 CREATE TABLE IF NOT EXISTS tuning_kernel
 (
     id                 INTEGER PRIMARY KEY AUTOINCREMENT,
-    source_fingerprint TEXT    NOT NULL,
+    kernel_fingerprint TEXT    NOT NULL,
     name               TEXT,
     benchmark_id       INTEGER NOT NULL REFERENCES tuning_benchmark (id),
     created_at         TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
-CREATE UNIQUE INDEX IF NOT EXISTS idx_tuning_kernel_fingerprints ON tuning_kernel (source_fingerprint);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tuning_kernel_fingerprints ON tuning_kernel (kernel_fingerprint);
 CREATE INDEX IF NOT EXISTS idx_tuning_kernel_benchmark_id ON tuning_kernel (benchmark_id);
 
 CREATE TABLE IF NOT EXISTS tuning_space

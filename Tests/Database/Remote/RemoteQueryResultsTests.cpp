@@ -89,7 +89,7 @@ json CudaDevice()
 // the payload serialized in the given format and in the time unit of its run. A null inputData gives a null input
 // group.
 json QueryItem(const ktt::KernelResult &result, const ktt::OutputFormat format, const ktt::TimeUnit unit,
-    const std::string &runId, const json &inputData, const json &device, const std::string &sourceFingerprint,
+    const std::string &runId, const json &inputData, const json &device, const std::string &kernelFingerprint,
     const bool withResult = true)
 {
     json configuration = json::object();
@@ -103,7 +103,7 @@ json QueryItem(const ktt::KernelResult &result, const ktt::OutputFormat format, 
             {{"id", runId},
                 {"output_format", format == ktt::OutputFormat::JSON_T4 ? "json_t4" : "json"},
                 {"time_unit", ktt::db::TimeUnitToName(unit)}, {"created_at", "2026-11-06T10:12:00Z"}}},
-        {"device", device}, {"kernel", {{"id", 14}, {"fingerprint", sourceFingerprint}}},
+        {"device", device}, {"kernel", {{"id", 14}, {"fingerprint", kernelFingerprint}}},
         {"input", inputData.is_null() ? json(nullptr)
                                       : json{{"id", 5}, {"value", inputData}, {"description", nullptr}}}};
 
@@ -198,7 +198,7 @@ TEST_CASE("QueryResults posts the options and reads the items with their payload
     REQUIRE_FALSE(a.device.extensions.has_value());
     REQUIRE(a.device.cudaComputeCapabilityMajor == 8u);
     REQUIRE(a.device.cudaComputeCapabilityMinor == 6u);
-    REQUIRE(a.sourceFingerprint == "14695981039346656037");
+    REQUIRE(a.kernelFingerprint == "14695981039346656037");
     REQUIRE(a.result.has_value());
     REQUIRE(a.result->GetKernelName() == "a");
     REQUIRE(a.result->GetKernelDuration() == 2 * Millisecond);
@@ -214,7 +214,7 @@ TEST_CASE("QueryResults posts the options and reads the items with their payload
     REQUIRE(b.device.driverVersion.empty());
     REQUIRE_FALSE(b.device.deviceIdentifier.has_value());
     REQUIRE_FALSE(b.device.cudaComputeCapabilityMajor.has_value());
-    REQUIRE(b.sourceFingerprint == "222");
+    REQUIRE(b.kernelFingerprint == "222");
     REQUIRE(b.result.has_value());
     // JSON T4 keeps no kernel name, so the configuration identifies the payload.
     REQUIRE(std::get<uint64_t>(b.result->GetConfiguration().GetPairs().at(0).GetValue()) == 32);
@@ -253,7 +253,7 @@ TEST_CASE("QueryResults without the payload selects no result group", "[Database
         REQUIRE(items[0].totalDuration == 3 * Millisecond);
         REQUIRE(std::get<uint64_t>(items[0].configuration.at("block_size")) == 64);
         REQUIRE(items[0].device.name == "Test CPU");
-        REQUIRE(items[0].sourceFingerprint == "222");
+        REQUIRE(items[0].kernelFingerprint == "222");
     }
 }
 

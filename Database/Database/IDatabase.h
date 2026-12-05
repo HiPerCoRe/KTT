@@ -65,7 +65,7 @@ public:
 
     /** @fn virtual void SaveResults(const TuningInfo& source, std::vector<KernelResult> results, SaveOptions options = {}) const
      * Saves the kernel results of one tuning run for the tuning problem and device described by source.
-     * @param source The TuningInfo containing source fingerprint, space info, device info, and input data. Its
+     * @param source The TuningInfo containing kernel fingerprint, space info, device info, and input data. Its
      *        spaceInfo.benchmarkName must not be empty.
      * @param results Vector of KernelResult objects containing execution data to be stored.
      * @param options Output format and JSON indentation used to serialize the results.
@@ -75,7 +75,7 @@ public:
 
     /** @fn virtual std::vector<KernelResult> SimpleGetBestResults(const TuningInfo& source, uint32_t limit = 50) const
      * Retrieves the best (fastest) stored results for the tuning problem on a matching device.
-     * @param source The TuningInfo containing source fingerprint, space info, and device info to search for. Its
+     * @param source The TuningInfo containing kernel fingerprint, space info, and device info to search for. Its
      *        spaceInfo.benchmarkName is ignored and may be empty.
      * @param limit Maximum number of results to return. Default is 50.
      * @return Results ordered by the stored kernel duration, fastest first.
@@ -89,12 +89,12 @@ public:
      */
     virtual std::vector<KernelResult> GetBestResults(const GetBestResultsQuery &query) const = 0;
 
-    /** @fn virtual std::optional<KernelStats> GetStatsForKernel(size_t sourceFingerprint) const
+    /** @fn virtual std::optional<KernelStats> GetStatsForKernel(size_t kernelFingerprint) const
      * Retrieves aggregate statistics for a tuned kernel, together with its name and its benchmark's name.
-     * @param sourceFingerprint The source fingerprint identifying the kernel (TuningSpaceInfo::sourceFingerprint).
+     * @param kernelFingerprint The kernel fingerprint identifying the kernel (TuningSpaceInfo::kernelFingerprint).
      * @return The statistics, or std::nullopt if the kernel is not found.
      */
-    virtual std::optional<KernelStats> GetStatsForKernel(size_t sourceFingerprint) const = 0;
+    virtual std::optional<KernelStats> GetStatsForKernel(size_t kernelFingerprint) const = 0;
 };
 
 } // namespace ktt::db

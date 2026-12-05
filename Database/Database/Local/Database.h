@@ -67,7 +67,7 @@ public:
 
     /** @fn void SaveResults(const TuningInfo& source, std::vector<KernelResult> results, SaveOptions options = {})
      * const Saves kernel execution results for a specific kernel and tuning configuration. Stores results in the
-     * database, organizing them by benchmark, kernel (identified by its source fingerprint), tuning space, device, and
+     * database, organizing them by benchmark, kernel (identified by its fingerprint), tuning space, device, and
      * run information. Creates new records in the database schema if they don't exist. The benchmark and kernel names in
      * TuningInfo::spaceInfo are applied only when the kernel is created: the kernel is then put into the benchmark of
      * that name (created if needed) and named kernelName, or after its compute API ("CUDA", "OpenCL", "Vulkan" or "C++")
@@ -78,7 +78,7 @@ public:
      * with that value), so the kernels of one benchmark share their inputs. The results are serialized with
      * KTT's current time unit (Tuner::SetTimeUnit), and the run stores that unit, so the results load back with the
      * same durations after the time unit has changed.
-     * @param source The TuningInfo containing source fingerprint, space info, device info, and input data.
+     * @param source The TuningInfo containing kernel fingerprint, space info, device info, and input data.
      * @param results Vector of KernelResult objects containing execution data to be stored.
      * @param options Output format and JSON indentation used to serialize the results.
      *                Defaults to JSON with an indentation of 2.
@@ -97,7 +97,7 @@ public:
      * Each result is deserialized with the time unit stored on its run, as SaveResults describes. While a result is
      * deserialized, KTT's global time unit is switched to that unit and then restored, so this method is not
      * thread-safe with respect to other code that reads or sets the time unit.
-     * @param source The TuningInfo containing source fingerprint, space info, and device info to search for.
+     * @param source The TuningInfo containing kernel fingerprint, space info, and device info to search for.
      * @param limit Maximum number of results to return. Default is 50.
      * @return Vector of KernelResult objects sorted by the kernel duration stored at save time (tuning_result.duration,
      *         KernelResult::GetKernelDuration when the result was saved), fastest first. For JSON_T4 results the
@@ -119,14 +119,14 @@ public:
      */
     std::vector<KernelResult> GetBestResults(const GetBestResultsQuery &query) const override;
 
-    /** @fn std::optional<KernelStats> GetStatsForKernel(size_t sourceFingerprint) const
+    /** @fn std::optional<KernelStats> GetStatsForKernel(size_t kernelFingerprint) const
      * Retrieves statistical information for a given kernel.
      * Computes and returns counts of tuning spaces, devices, runs, and results associated with a kernel, together
      * with the kernel's name and the name of its benchmark.
-     * @param sourceFingerprint The source fingerprint identifying the kernel.
+     * @param kernelFingerprint The kernel fingerprint identifying the kernel.
      * @return Optional KernelStats containing the counts and names, or std::nullopt if the kernel is not found.
      */
-    std::optional<KernelStats> GetStatsForKernel(size_t sourceFingerprint) const override;
+    std::optional<KernelStats> GetStatsForKernel(size_t kernelFingerprint) const override;
 
     /** @fn size_t SyncFrom(const Database& other) const
      * Copies all tuning data from another Database into this database.

@@ -36,7 +36,7 @@ struct ResultQueryItem
     std::string runId; ///< The run's UUID, lowercase; version 7 for runs saved through the server.
     std::optional<std::string> inputData; ///< The value of the run's input, std::nullopt when it has none.
     DeviceInfo device; ///< The device of the run.
-    std::string sourceFingerprint; ///< Source fingerprint of the kernel in decimal. Names are not returned.
+    std::string kernelFingerprint; ///< Kernel fingerprint of the kernel in decimal. Names are not returned.
 };
 
 } // namespace ktt::db

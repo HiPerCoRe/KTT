@@ -13,7 +13,7 @@ namespace ktt::db::wire
 {
 
 /** @struct FindSpaceResponse
- * The response of GET /kernel/{source_fingerprint}/space (FindSpaceResponse in ktt_db.json).
+ * The response of GET /kernel/{kernel_fingerprint}/space (FindSpaceResponse in ktt_db.json).
  */
 struct FindSpaceResponse
 {
@@ -31,7 +31,7 @@ struct SpaceRun
 };
 
 /** @struct SpaceRunsResponse
- * One page of GET /kernel/{source_fingerprint}/space/{id}/run (SpaceRunsResponse in ktt_db.json).
+ * One page of GET /kernel/{kernel_fingerprint}/space/{id}/run (SpaceRunsResponse in ktt_db.json).
  */
 struct SpaceRunsResponse
 {

@@ -61,7 +61,7 @@ erDiagram
 
     tuning_kernel {
         INTEGER id PK "AUTOINCREMENT"
-        TEXT source_fingerprint UK "NOT NULL"
+        TEXT kernel_fingerprint UK "NOT NULL"
         TEXT name "nullable"
         INTEGER benchmark_id FK "NOT NULL"
         TIMESTAMP created_at "DEFAULT CURRENT_TIMESTAMP"
@@ -144,7 +144,7 @@ erDiagram
   `ktt::GetKttVersionString()`).
 - The hierarchy is benchmark → kernel → space → run → result. A `tuning_benchmark` is a named problem (for example
   `CoulombSum3d`); its name comes from `ktt::db::TuningSpaceInfo::benchmarkName`, which a save requires (lookups ignore it). A
-  `tuning_kernel` is one implementation of the benchmark, identified by its `source_fingerprint` (so CUDA and OpenCL
+  `tuning_kernel` is one implementation of the benchmark, identified by its `kernel_fingerprint` (so CUDA and OpenCL
   implementations of one benchmark are two kernels under the same benchmark). The benchmark of a kernel is set only
   when the kernel is created; a later save of the same fingerprint with another benchmark name keeps the original
   benchmark.

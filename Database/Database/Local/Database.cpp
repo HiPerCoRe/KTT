@@ -160,7 +160,7 @@ void Database::SaveResults(const TuningInfo &tuningInfo, std::vector<KernelResul
 
         const auto kernel = KernelRepository::GetOrCreateKernel(
             m_Connection,
-            tuningInfo.spaceInfo.sourceFingerprint,
+            tuningInfo.spaceInfo.kernelFingerprint,
             tuningInfo.spaceInfo.kernelName,
             tuningInfo.spaceInfo.benchmarkName,
             tuningInfo.device.computeApi
@@ -213,7 +213,7 @@ std::vector<KernelResult> Database::SimpleGetBestResults(const TuningInfo &t, ui
 {
     ValidateTuningInfo(t);
 
-    const auto kernel = KernelRepository::GetKernel(m_Connection, t.spaceInfo.sourceFingerprint);
+    const auto kernel = KernelRepository::GetKernel(m_Connection, t.spaceInfo.kernelFingerprint);
     if (kernel == std::nullopt)
     {
         ktt::Logger::LogInfo("No results found for this kernel");
@@ -247,7 +247,7 @@ std::vector<KernelResult> Database::GetBestResults(const GetBestResultsQuery &qu
     if (query.limit <= 0)
         return {};
 
-    const auto kernel = KernelRepository::GetKernel(m_Connection, query.source.sourceFingerprint);
+    const auto kernel = KernelRepository::GetKernel(m_Connection, query.source.kernelFingerprint);
     if (kernel == std::nullopt)
     {
         ktt::Logger::LogInfo("No results found for this kernel");
@@ -327,9 +327,9 @@ std::vector<KernelResult> Database::GetBestResults(const GetBestResultsQuery &qu
     return results;
 }
 
-std::optional<KernelStats> Database::GetStatsForKernel(const size_t sourceFingerprint) const
+std::optional<KernelStats> Database::GetStatsForKernel(const size_t kernelFingerprint) const
 {
-    return KernelRepository::GetStatsForKernel(m_Connection, sourceFingerprint);
+    return KernelRepository::GetStatsForKernel(m_Connection, kernelFingerprint);
 }
 
 size_t Database::SyncFrom(const Database &other) const
@@ -359,7 +359,7 @@ size_t Database::SyncFrom(const Database &other) const
             // The record's kernel name is the stored one, so the compute API only names a kernel stored without one.
             const auto kernel = KernelRepository::GetOrCreateKernel(
                 m_Connection,
-                record.sourceFingerprint,
+                record.kernelFingerprint,
                 record.kernelName,
                 record.benchmarkName,
                 record.deviceInfo.computeApi

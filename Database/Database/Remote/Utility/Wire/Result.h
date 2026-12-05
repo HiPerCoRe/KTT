@@ -22,7 +22,7 @@ struct BestResultsRequest
 };
 
 /** @struct RunResultsRequest
- * The body of POST /kernel/{source_fingerprint}/space/{id}/result (RunResultsRequest in ktt_db.json): the best results of
+ * The body of POST /kernel/{kernel_fingerprint}/space/{id}/result (RunResultsRequest in ktt_db.json): the best results of
  * the given runs.
  */
 struct RunResultsRequest

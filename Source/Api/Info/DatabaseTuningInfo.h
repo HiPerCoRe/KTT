@@ -46,7 +46,7 @@ struct TunerInfo
 struct TuningSpaceInfo
 {
     size_t parameterFingerprint{}; ///< Hash/fingerprint of tuning parameters
-    size_t sourceFingerprint{}; ///< Hash/fingerprint of kernel source code; identifies the kernel in the database
+    size_t kernelFingerprint{}; ///< Hash/fingerprint of kernel source code; identifies the kernel in the database
     size_t spaceFingerprint{}; ///< Hash/fingerprint of the entire tuning space configuration
     std::string benchmarkName{}; ///< Name of the benchmark that groups the kernel with its versions for other compute APIs (e.g. "CoulombSum3d"). Required when saving (SaveResults throws when it is empty); ignored by lookups, where it may be empty. Only applied when the kernel is first created; an existing kernel stays under its benchmark.
     std::optional<std::string> kernelName{}; ///< Optional human-readable name for the kernel. Only applied when the kernel is first created; an existing kernel keeps its name. When none is given, the kernel is named after its compute API (e.g. "CUDA", "OpenCL").
@@ -67,8 +67,8 @@ struct TuningInfo
 };
 
 /** @struct SourceDefinition
- * One kernel definition's name and source code, as returned by Tuner::GetKernelSources. A kernel's source fingerprint
- * (TuningSpaceInfo::sourceFingerprint), which identifies the kernel in the database, is computed from the sources of its
+ * One kernel definition's name and source code, as returned by Tuner::GetKernelSources. The kernel fingerprint
+ * (TuningSpaceInfo::kernelFingerprint), which identifies the kernel in the database, is computed from the sources of its
  * definitions in order; the names are not part of it.
  */
 struct SourceDefinition

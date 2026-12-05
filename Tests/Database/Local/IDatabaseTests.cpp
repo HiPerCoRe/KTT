@@ -43,11 +43,11 @@ TEST_CASE("Database is usable through the IDatabase interface", "[Database][IDat
     const ktt::db::GetBestResultsQuery query{info.spaceInfo, std::nullopt, std::nullopt, 1};
     REQUIRE(asInterface.GetBestResults(query).size() == 1);
 
-    const auto stats = asInterface.GetStatsForKernel(info.spaceInfo.sourceFingerprint);
+    const auto stats = asInterface.GetStatsForKernel(info.spaceInfo.kernelFingerprint);
     REQUIRE(stats.has_value());
     REQUIRE(stats->runCount == 1);
     REQUIRE(stats->resultCount == 2);
-    REQUIRE_FALSE(asInterface.GetStatsForKernel(info.spaceInfo.sourceFingerprint + 1).has_value());
+    REQUIRE_FALSE(asInterface.GetStatsForKernel(info.spaceInfo.kernelFingerprint + 1).has_value());
 }
 
 #endif // KTT_DATABASE

@@ -41,7 +41,7 @@ inline ktt::db::TuningInfo MakeTuningInfo()
     info.device.computeApi = ktt::ComputeApi::Cpp;
 
     info.spaceInfo.parameterFingerprint = 111;
-    info.spaceInfo.sourceFingerprint = 222;
+    info.spaceInfo.kernelFingerprint = 222;
     info.spaceInfo.spaceFingerprint = 333;
     info.spaceInfo.benchmarkName = "Test benchmark";
     return info;

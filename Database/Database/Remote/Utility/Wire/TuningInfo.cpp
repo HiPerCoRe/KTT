@@ -11,7 +11,7 @@ TunerInfo TunerInfo::From(const db::TunerInfo &tuner)
 TuningSpaceInfo TuningSpaceInfo::From(const db::TuningSpaceInfo &space)
 {
     TuningSpaceInfo result;
-    result.sourceFingerprint = space.sourceFingerprint;
+    result.kernelFingerprint = space.kernelFingerprint;
     result.parameterFingerprint = space.parameterFingerprint;
     result.spaceFingerprint = space.spaceFingerprint;
     result.kernelName = space.kernelName;
@@ -38,7 +38,7 @@ void to_json(json &target, const TunerInfo &tuner)
 void to_json(json &target, const TuningSpaceInfo &space)
 {
     target = json{
-        {"source_fingerprint", FingerprintToString(space.sourceFingerprint)},
+        {"kernel_fingerprint", FingerprintToString(space.kernelFingerprint)},
         {"parameter_fingerprint", FingerprintToString(space.parameterFingerprint)},
         {"space_fingerprint", FingerprintToString(space.spaceFingerprint)},
         {"kernel_name", OptionalToJson(space.kernelName)},

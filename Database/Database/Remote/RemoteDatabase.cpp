@@ -140,7 +140,7 @@ void RemoteDatabase::SaveResults(const TuningInfo &source, std::vector<KernelRes
         return CallRemote(*m_Client, Operation, "POST", "/run", &body, false)->get<wire::SaveRunResponse>();
     });
 
-    UploadMissingSourceCode(*this, m_SourceCodeProvider, source.spaceInfo.sourceFingerprint, response.kernelHasCode);
+    UploadMissingSourceCode(*this, m_SourceCodeProvider, source.spaceInfo.kernelFingerprint, response.kernelHasCode);
 }
 
 std::vector<KernelResult> RemoteDatabase::SimpleGetBestResults(const TuningInfo &source, const uint32_t limit) const
@@ -173,7 +173,7 @@ std::vector<KernelResult> RemoteDatabase::GetBestResults(const GetBestResultsQue
 
     return TranslateRemote(Operation, *m_Client, [&]() -> std::vector<KernelResult>
     {
-        const std::string kernelPath = "/kernel/" + wire::FingerprintToString(query.source.sourceFingerprint);
+        const std::string kernelPath = "/kernel/" + wire::FingerprintToString(query.source.kernelFingerprint);
         const auto space = CallRemote(*m_Client, Operation, "GET", kernelPath + "/space?parameter_fingerprint="
             + wire::FingerprintToString(query.source.parameterFingerprint) + "&space_fingerprint="
             + wire::FingerprintToString(query.source.spaceFingerprint), nullptr, true);
@@ -255,14 +255,14 @@ std::vector<KernelResult> RemoteDatabase::GetBestResults(const GetBestResultsQue
     });
 }
 
-std::optional<KernelStats> RemoteDatabase::GetStatsForKernel(const size_t sourceFingerprint) const
+std::optional<KernelStats> RemoteDatabase::GetStatsForKernel(const size_t kernelFingerprint) const
 {
     static const std::string Operation = "RemoteDatabase::GetStatsForKernel";
 
     return TranslateRemote(Operation, *m_Client, [&]() -> std::optional<KernelStats>
     {
         const auto response = CallRemote(*m_Client, Operation, "GET",
-            "/kernel/" + wire::FingerprintToString(sourceFingerprint) + "/stats", nullptr, true);
+            "/kernel/" + wire::FingerprintToString(kernelFingerprint) + "/stats", nullptr, true);
 
         if (!response)
             return std::nullopt;

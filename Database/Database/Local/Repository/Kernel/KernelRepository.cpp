@@ -11,11 +11,11 @@ namespace ktt::db
 Kernel KernelRepository::CreateKernel(sqlite3* connection, const Kernel& kernel)
 {
     Statement statement(connection, R"(
-        INSERT INTO tuning_kernel (source_fingerprint, name, benchmark_id)
+        INSERT INTO tuning_kernel (kernel_fingerprint, name, benchmark_id)
         VALUES (?, ?, ?)
     )");
 
-    statement.BindText(1, std::to_string(kernel.sourceFingerprint));
+    statement.BindText(1, std::to_string(kernel.kernelFingerprint));
     statement.BindOptionalText(2, kernel.name);
     statement.BindInt64(3, static_cast<int64_t>(kernel.benchmarkId));
     statement.Execute();
@@ -25,45 +25,45 @@ Kernel KernelRepository::CreateKernel(sqlite3* connection, const Kernel& kernel)
     return created;
 }
 
-std::optional<Kernel> KernelRepository::GetKernel(sqlite3* connection, const size_t sourceFingerprint)
+std::optional<Kernel> KernelRepository::GetKernel(sqlite3* connection, const size_t kernelFingerprint)
 {
     Statement statement(connection, R"(
-        SELECT id, source_fingerprint, name, benchmark_id
+        SELECT id, kernel_fingerprint, name, benchmark_id
         FROM tuning_kernel
-        WHERE source_fingerprint = ?
+        WHERE kernel_fingerprint = ?
         LIMIT 1
     )");
 
-    statement.BindText(1, std::to_string(sourceFingerprint));
+    statement.BindText(1, std::to_string(kernelFingerprint));
 
     if (!statement.Step())
         return std::nullopt;
 
     Kernel kernel;
     kernel.id = statement.GetSizeT(0);
-    kernel.sourceFingerprint = static_cast<size_t>(std::stoull(statement.GetText(1)));
+    kernel.kernelFingerprint = static_cast<size_t>(std::stoull(statement.GetText(1)));
     kernel.name = statement.GetOptionalText(2);
     kernel.benchmarkId = statement.GetSizeT(3);
     return kernel;
 }
 
-Kernel KernelRepository::GetOrCreateKernel(sqlite3* connection, const size_t sourceFingerprint,
+Kernel KernelRepository::GetOrCreateKernel(sqlite3* connection, const size_t kernelFingerprint,
     const std::optional<std::string>& kernelName, const std::string& benchmarkName, const ComputeApi computeApi)
 {
-    if (auto existing = GetKernel(connection, sourceFingerprint))
+    if (auto existing = GetKernel(connection, kernelFingerprint))
         return *existing;
 
     // Only a new kernel gets the names, so no benchmark is created for a kernel that already exists.
     const auto benchmark = BenchmarkRepository::GetOrCreateBenchmark(connection, benchmarkName);
 
     Kernel kernel;
-    kernel.sourceFingerprint = sourceFingerprint;
+    kernel.kernelFingerprint = kernelFingerprint;
     kernel.name = kernelName.has_value() ? kernelName : GetComputeApiDisplayName(computeApi);
     kernel.benchmarkId = *benchmark.id;
     return CreateKernel(connection, kernel);
 }
 
-std::optional<KernelStats> KernelRepository::GetStatsForKernel(sqlite3* connection, const size_t sourceFingerprint)
+std::optional<KernelStats> KernelRepository::GetStatsForKernel(sqlite3* connection, const size_t kernelFingerprint)
 {
     Statement statement(connection, R"(
         SELECT
@@ -86,11 +86,11 @@ std::optional<KernelStats> KernelRepository::GetStatsForKernel(sqlite3* connecti
             tuning_benchmark.name AS benchmark_name
         FROM tuning_kernel
         JOIN tuning_benchmark ON tuning_benchmark.id = tuning_kernel.benchmark_id
-        WHERE source_fingerprint = ?
+        WHERE kernel_fingerprint = ?
         LIMIT 1
     )");
 
-    statement.BindText(1, std::to_string(sourceFingerprint));
+    statement.BindText(1, std::to_string(kernelFingerprint));
 
     if (!statement.Step())
         return std::nullopt;

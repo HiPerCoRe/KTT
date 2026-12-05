@@ -116,7 +116,7 @@ private:
     struct Space
     {
         int64_t id;
-        std::string sourceFingerprint;
+        std::string kernelFingerprint;
         std::string parameterFingerprint;
         std::string spaceFingerprint;
     };
@@ -144,7 +144,7 @@ private:
     std::string m_Prefix;
     mutable std::mutex m_Mutex;
     size_t m_RequestCount = 0;
-    std::map<std::string, Kernel> m_Kernels; // source fingerprint -> kernel
+    std::map<std::string, Kernel> m_Kernels; // kernel fingerprint -> kernel
     std::map<std::pair<std::string, std::string>, int64_t> m_Inputs; // (benchmark name, value) -> input id
     std::vector<Space> m_Spaces;
     std::vector<Run> m_Runs; // in creation order, which is the server's (created_at, run_id) order here
@@ -297,7 +297,7 @@ private:
 
         const json &spaceInfo = info.at("space_info");
 
-        for (const char *key : {"source_fingerprint", "parameter_fingerprint", "space_fingerprint"})
+        for (const char *key : {"kernel_fingerprint", "parameter_fingerprint", "space_fingerprint"})
             CheckFingerprint(spaceInfo.at(key).get_ref<const std::string &>());
 
         for (const char *key : {"kernel_name", "space_name"})
@@ -319,11 +319,11 @@ private:
         return spaceInfo;
     }
 
-    const Space *FindSpace(const std::string &source, const std::string &parameter, const std::string &space) const
+    const Space *FindSpace(const std::string &kernel, const std::string &parameter, const std::string &space) const
     {
         for (const auto &candidate : m_Spaces)
         {
-            if (candidate.sourceFingerprint == source && candidate.parameterFingerprint == parameter
+            if (candidate.kernelFingerprint == kernel && candidate.parameterFingerprint == parameter
                 && candidate.spaceFingerprint == space)
                 return &candidate;
         }
@@ -331,11 +331,11 @@ private:
         return nullptr;
     }
 
-    const Space *FindSpace(const std::string &source, const int64_t spaceId) const
+    const Space *FindSpace(const std::string &kernel, const int64_t spaceId) const
     {
         for (const auto &candidate : m_Spaces)
         {
-            if (candidate.id == spaceId && candidate.sourceFingerprint == source)
+            if (candidate.id == spaceId && candidate.kernelFingerprint == kernel)
                 return &candidate;
         }
 
@@ -401,10 +401,10 @@ private:
                 item.at("result")});
         }
 
-        const std::string sourceFingerprint = spaceInfo.at("source_fingerprint").get<std::string>();
+        const std::string kernelFingerprint = spaceInfo.at("kernel_fingerprint").get<std::string>();
 
         // The names apply only to a new kernel; an existing one keeps its name and benchmark.
-        auto kernel = m_Kernels.find(sourceFingerprint);
+        auto kernel = m_Kernels.find(kernelFingerprint);
 
         if (kernel == m_Kernels.end())
         {
@@ -413,16 +413,16 @@ private:
                 ? ComputeApiDisplayName(info.at("device").at("compute_api").get<std::string>())
                 : CheckName(kernelName.get<std::string>());
 
-            kernel = m_Kernels.emplace(sourceFingerprint, Kernel{static_cast<int64_t>(m_Kernels.size()) + 1, name,
+            kernel = m_Kernels.emplace(kernelFingerprint, Kernel{static_cast<int64_t>(m_Kernels.size()) + 1, name,
                 CheckName(spaceInfo.at("benchmark_name").get<std::string>())}).first;
         }
 
-        const Space *space = FindSpace(sourceFingerprint, spaceInfo.at("parameter_fingerprint").get<std::string>(),
+        const Space *space = FindSpace(kernelFingerprint, spaceInfo.at("parameter_fingerprint").get<std::string>(),
             spaceInfo.at("space_fingerprint").get<std::string>());
 
         if (space == nullptr)
         {
-            m_Spaces.push_back({static_cast<int64_t>(m_Spaces.size()) + 1, sourceFingerprint,
+            m_Spaces.push_back({static_cast<int64_t>(m_Spaces.size()) + 1, kernelFingerprint,
                 spaceInfo.at("parameter_fingerprint").get<std::string>(),
                 spaceInfo.at("space_fingerprint").get<std::string>()});
             space = &m_Spaces.back();
@@ -485,7 +485,7 @@ private:
         int64_t limit = 50;
         CheckLimit(request, limit);
 
-        const Space *space = FindSpace(spaceInfo.at("source_fingerprint").get<std::string>(),
+        const Space *space = FindSpace(spaceInfo.at("kernel_fingerprint").get<std::string>(),
             spaceInfo.at("parameter_fingerprint").get<std::string>(), spaceInfo.at("space_fingerprint").get<std::string>());
         std::vector<const Run *> runs;
 
@@ -587,7 +587,7 @@ private:
             const auto space = std::find_if(m_Spaces.begin(), m_Spaces.end(),
                 [&run](const Space &candidate) { return candidate.id == run.spaceId; });
 
-            if (space->sourceFingerprint != fingerprint)
+            if (space->kernelFingerprint != fingerprint)
                 continue;
 
             spaces.insert(run.spaceId);

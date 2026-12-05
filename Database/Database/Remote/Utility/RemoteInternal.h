@@ -14,14 +14,14 @@
 namespace ktt::db
 {
 
-/** @fn size_t GetSourceFingerprint(const std::vector<SourceDefinition>& definitions)
- * The source fingerprint of the definitions, computed as FingerprintUtility::GetFingerprintOfDefinitions computes it
+/** @fn size_t GetKernelFingerprint(const std::vector<SourceDefinition>& definitions)
+ * The kernel fingerprint of the definitions, computed as FingerprintUtility::GetFingerprintOfDefinitions computes it
  * from a kernel's definitions: an order-sensitive XXH3 combination of the sources. The names are not part of it.
  */
-size_t GetSourceFingerprint(const std::vector<SourceDefinition> &definitions);
+size_t GetKernelFingerprint(const std::vector<SourceDefinition> &definitions);
 
 /** @fn void UploadMissingSourceCode(const RemoteDatabase& database, const SourceCodeProvider& provider,
- * size_t sourceFingerprint, std::optional<bool> kernelHasCode)
+ * size_t kernelFingerprint, std::optional<bool> kernelHasCode)
  * The automatic upload after a save (cpp-requirements.md R4.1.8, R6.3): when a provider is set and the POST /run
  * response says "kernel_has_code": false, asks the provider for the code and uploads it with SaveSourceCode. A failed
  * upload does not throw: the results are already stored, so every failure (one of the provider included) is logged as
@@ -30,6 +30,6 @@ size_t GetSourceFingerprint(const std::vector<SourceDefinition> &definitions);
  * logged as a warning and uploads nothing.
  */
 void UploadMissingSourceCode(const RemoteDatabase &database, const SourceCodeProvider &provider,
-    size_t sourceFingerprint, std::optional<bool> kernelHasCode);
+    size_t kernelFingerprint, std::optional<bool> kernelHasCode);
 
 } // namespace ktt::db

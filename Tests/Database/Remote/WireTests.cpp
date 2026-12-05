@@ -110,7 +110,7 @@ TEST_CASE("A saved run sends its successful results in the current time unit", "
     REQUIRE(sent.at("id") == UuidGenerator::ToString(id));
     REQUIRE(sent.at("output_format") == "json");
     REQUIRE(sent.at("time_unit") == "microseconds");
-    REQUIRE(sent.at("tuning_info").at("space_info").at("source_fingerprint") == "222");
+    REQUIRE(sent.at("tuning_info").at("space_info").at("kernel_fingerprint") == "222");
     REQUIRE(sent.at("results").size() == 1);
 
     const json &result = sent.at("results")[0];

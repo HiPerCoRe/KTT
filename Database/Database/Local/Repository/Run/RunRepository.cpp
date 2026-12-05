@@ -110,7 +110,7 @@ bool RunRepository::RunExists(sqlite3* connection, const uuid& guid)
 std::vector<RunSyncRecord> RunRepository::GetRuns(sqlite3* connection, size_t offset, size_t limit)
 {
     Statement statement(connection,
-        "SELECT tuning_run.id, tuning_run.guid, tuning_kernel.source_fingerprint, tuning_kernel.name, "
+        "SELECT tuning_run.id, tuning_run.guid, tuning_kernel.kernel_fingerprint, tuning_kernel.name, "
         "tuning_benchmark.name, tuning_space.parameter_fingerprint, tuning_space.space_fingerprint, tuning_space.name, "
         "tuning_run.output_format_id, tuning_input.value, tuning_input.description, tuning_run.created_at, "
         "tuning_run.time_unit, " +
@@ -136,7 +136,7 @@ std::vector<RunSyncRecord> RunRepository::GetRuns(sqlite3* connection, size_t of
         RunSyncRecord row{};
         row.runId = statement.GetSizeT(0);
         row.guid = statement.GetUuid(1);
-        row.sourceFingerprint = static_cast<size_t>(std::stoull(statement.GetText(2)));
+        row.kernelFingerprint = static_cast<size_t>(std::stoull(statement.GetText(2)));
         row.kernelName = statement.GetOptionalText(3);
         row.benchmarkName = statement.GetText(4);
         row.parameterFingerprint = static_cast<size_t>(std::stoull(statement.GetText(5)));

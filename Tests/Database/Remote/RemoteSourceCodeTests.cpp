@@ -28,7 +28,7 @@
 #include "FakeHttpClient.h"
 
 using json = nlohmann::json;
-using ktt::db::GetSourceFingerprint;
+using ktt::db::GetKernelFingerprint;
 using ktt::db::RemoteDatabase;
 using ktt::db::RemoteDatabaseOptions;
 using ktt::db::SourceCodeProvider;
@@ -118,7 +118,7 @@ std::vector<SourceDefinition> DefinitionsAB()
 ktt::db::TuningInfo TuningInfoAB()
 {
     auto info = MakeTuningInfo();
-    info.spaceInfo.sourceFingerprint = FingerprintAB;
+    info.spaceInfo.kernelFingerprint = FingerprintAB;
     return info;
 }
 
@@ -145,7 +145,7 @@ std::string ExceptionText(const std::function<void()> &function)
 // SaveSourceCode with the definitions under their own fingerprint, so that only the checks of the definitions apply.
 std::string RejectionText(const RemoteDatabase &db, const std::vector<SourceDefinition> &definitions)
 {
-    return ExceptionText([&] { db.SaveSourceCode(GetSourceFingerprint(definitions), definitions); });
+    return ExceptionText([&] { db.SaveSourceCode(GetKernelFingerprint(definitions), definitions); });
 }
 
 bool Contains(const std::string &text, const std::string &part)
@@ -201,7 +201,7 @@ TEST_CASE("SaveSourceCode sends the sources byte for byte", "[Database][Remote][
     SECTION("CRLF and trailing spaces are kept")
     {
         const std::vector<SourceDefinition> definitions{{"k", "int a;\r\nint b;  \r\n"}};
-        REQUIRE(GetSourceFingerprint(definitions) == 3925580823608318575ULL);
+        REQUIRE(GetKernelFingerprint(definitions) == 3925580823608318575ULL);
         fixture.http->EnqueueResponse(201, CodeResponse);
         db.SaveSourceCode(3925580823608318575ULL, definitions);
 
@@ -213,7 +213,7 @@ TEST_CASE("SaveSourceCode sends the sources byte for byte", "[Database][Remote][
         const std::string source = "// \xc4\x8d" "esk\xc3\xbd text \xe2\x82\xac \xf0\x9f\x9a\x80\nint x;\n";
         const std::string name = "j\xc3\xa1\xf0\x9f\x9a\x80";
         const std::vector<SourceDefinition> definitions{{name, source}};
-        REQUIRE(GetSourceFingerprint(definitions) == 448845483980050019ULL);
+        REQUIRE(GetKernelFingerprint(definitions) == 448845483980050019ULL);
         fixture.http->EnqueueResponse(201, CodeResponse);
         db.SaveSourceCode(448845483980050019ULL, definitions);
 
@@ -224,7 +224,7 @@ TEST_CASE("SaveSourceCode sends the sources byte for byte", "[Database][Remote][
     SECTION("an empty name and an empty source are allowed")
     {
         const std::vector<SourceDefinition> definitions{{"", ""}};
-        REQUIRE(GetSourceFingerprint(definitions) == 9601993083386333853ULL);
+        REQUIRE(GetKernelFingerprint(definitions) == 9601993083386333853ULL);
         fixture.http->EnqueueResponse(201, CodeResponse);
         REQUIRE(db.SaveSourceCode(9601993083386333853ULL, definitions));
 
@@ -354,7 +354,7 @@ TEST_CASE("SaveSourceCode accepts code at the limits", "[Database][Remote][Sourc
 
     REQUIRE(definitions.size() == 32);
     fixture.http->EnqueueResponse(201, CodeResponse);
-    REQUIRE(db.SaveSourceCode(GetSourceFingerprint(definitions), definitions));
+    REQUIRE(db.SaveSourceCode(GetKernelFingerprint(definitions), definitions));
     REQUIRE(fixture.Requests().size() == 1);
 }
 
@@ -421,12 +421,12 @@ TEST_CASE("SaveSourceCode is retried after a 503", "[Database][Remote][SourceCod
     REQUIRE(requests[0].body == requests[1].body);
 }
 
-TEST_CASE("The source fingerprint of SaveSourceCode is the one of the test vectors", "[Database][Remote][SourceCode]")
+TEST_CASE("The kernel fingerprint of SaveSourceCode is the one of the test vectors", "[Database][Remote][SourceCode]")
 {
 #if defined(_MSC_VER)
-    std::ifstream file("../Tests/Database/Utility/SourceFingerprintVectors.json");
+    std::ifstream file("../Tests/Database/Utility/KernelFingerprintVectors.json");
 #else
-    std::ifstream file("../../Tests/Database/Utility/SourceFingerprintVectors.json");
+    std::ifstream file("../../Tests/Database/Utility/KernelFingerprintVectors.json");
 #endif
     REQUIRE(file.is_open());
     const json vectors = json::parse(file);
@@ -439,7 +439,7 @@ TEST_CASE("The source fingerprint of SaveSourceCode is the one of the test vecto
         for (const auto &source : vector.at("sources"))
             definitions.push_back({"name", source.get<std::string>()});
 
-        REQUIRE(std::to_string(GetSourceFingerprint(definitions)) == vector.at("fingerprint").get<std::string>());
+        REQUIRE(std::to_string(GetKernelFingerprint(definitions)) == vector.at("fingerprint").get<std::string>());
     }
 }
 

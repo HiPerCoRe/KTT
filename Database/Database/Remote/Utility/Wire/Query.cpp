@@ -45,7 +45,7 @@ db::ResultQueryItem ResultQueryItem::ToResultQueryItem(const bool includeResult)
     item.runId = UuidGenerator::ToString(run.id);
     item.inputData = inputValue;
     item.device = device.ToDeviceInfo();
-    item.sourceFingerprint = FingerprintToString(kernel.fingerprint);
+    item.kernelFingerprint = FingerprintToString(kernel.fingerprint);
 
     if (includeResult)
     {
