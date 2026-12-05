@@ -27,6 +27,11 @@ ParameterValue ParameterValueFrom(const ParameterPair &pair)
     }
 }
 
+json DimensionVectorToJson(const DimensionVector &vector)
+{
+    return json{{"x", vector.GetSizeX()}, {"y", vector.GetSizeY()}, {"z", vector.GetSizeZ()}};
+}
+
 } // namespace
 
 ResultIn ResultIn::From(const KernelResult &result, const OutputFormat format)
@@ -37,6 +42,10 @@ ResultIn ResultIn::From(const KernelResult &result, const OutputFormat format)
 
     for (const auto &pair : result.GetConfiguration().GetPairs())
         wireResult.configuration[pair.GetName()] = ParameterValueFrom(pair);
+
+    for (const auto &computation : result.GetResults())
+        wireResult.sizes.push_back(
+            {computation.GetKernelFunction(), computation.GetGlobalSize(), computation.GetLocalSize()});
 
     wireResult.result = json::parse(ResultSerialization::SerializeResult(result, format, 0));
     return wireResult;
@@ -62,6 +71,14 @@ SaveRunRequest SaveRunRequest::From(const uuid &id, const db::TuningInfo &info,
     return request;
 }
 
+void to_json(json &target, const ResultSize &size)
+{
+    target = json{
+        {"kernel_function", size.kernelFunction},
+        {"global_size", DimensionVectorToJson(size.globalSize)},
+        {"local_size", DimensionVectorToJson(size.localSize)}};
+}
+
 void to_json(json &target, const ResultIn &result)
 {
     target = json{
@@ -69,6 +86,7 @@ void to_json(json &target, const ResultIn &result)
         {"total_duration", result.totalDuration},
         {"status", result.status},
         {"configuration", ConfigurationToJson(result.configuration)},
+        {"sizes", result.sizes},
         {"result", result.result}};
 }
 

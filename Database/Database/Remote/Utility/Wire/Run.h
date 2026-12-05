@@ -14,6 +14,17 @@
 namespace ktt::db::wire
 {
 
+/** @struct ResultSize
+ * The thread sizes one kernel function of a result was launched with (ResultSize in ktt_db.json): the kernel function,
+ * global size and local size of one ComputationResult.
+ */
+struct ResultSize
+{
+    std::string kernelFunction;
+    DimensionVector globalSize;
+    DimensionVector localSize;
+};
+
 /** @struct ResultIn
  * One result of a saved run (ResultIn in ktt_db.json). The payload is the result serialized by ResultSerialization.
  */
@@ -23,6 +34,7 @@ struct ResultIn
     Nanoseconds totalDuration{};
     std::string status{"ok"};
     Configuration configuration;
+    std::vector<ResultSize> sizes; ///< One entry per ComputationResult of the kernel result, in its order.
     json result;
 
     /** @fn static ResultIn From(const KernelResult& result, OutputFormat format)
@@ -63,6 +75,7 @@ struct SaveRunResponse
     std::optional<bool> kernelHasCode;
 };
 
+void to_json(json &target, const ResultSize &size);
 void to_json(json &target, const ResultIn &result);
 void to_json(json &target, const SaveRunRequest &request);
 void from_json(const json &source, SaveRunResponse &response);

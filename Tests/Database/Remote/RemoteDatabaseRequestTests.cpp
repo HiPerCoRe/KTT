@@ -215,6 +215,8 @@ TEST_CASE("SaveResults posts the run with a UUIDv7 id and the documented body", 
     REQUIRE(results[0].at("total_duration") == 3 * Millisecond);
     REQUIRE(results[0].at("status") == "ok");
     REQUIRE(results[0].at("configuration") == json{{"block_size", 64}});
+    REQUIRE(results[0].at("sizes") == json::array({json{{"kernel_function", "kernelFunction"},
+        {"global_size", json{{"x", 1024}, {"y", 1}, {"z", 1}}}, {"local_size", json{{"x", 64}, {"y", 1}, {"z", 1}}}}}));
     REQUIRE(results[0].at("result").is_object());
     REQUIRE(results[0].at("result").at("KernelName") == "kernel");
 
