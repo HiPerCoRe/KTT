@@ -25,7 +25,11 @@ enum class ComputeApi
 
     /** Tuner will use C++ as compute API (CPU execution).
     */
-    Cpp = 4
+    Cpp = 4,
+
+    /* Tuner will use HIP as compute API.
+     */
+    HIP = 5,
 };
 
 } // namespace ktt

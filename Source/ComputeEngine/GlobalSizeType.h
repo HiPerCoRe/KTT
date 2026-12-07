@@ -21,7 +21,9 @@ enum class GlobalSizeType
 
     /** Global thread size uses Vulkan format. This format is the same as CUDA format.
     */
-    Vulkan
+    Vulkan,
+
+    HIP,
 };
 
 } // namespace ktt

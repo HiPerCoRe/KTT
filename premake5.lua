@@ -3,6 +3,7 @@ cudaProjects = false
 openClProjects = false
 vulkanProjects = false
 cppProjects = false
+hipProjects = false
 
 -- Helper functions to find and link compute API headers and libraries
 function linkLibrariesAmd()
@@ -19,6 +20,11 @@ function linkLibrariesAmd()
         libdirs {"$(OCL_ROOT)/lib64"}
     else
         libdirs {"$(OCL_ROOT)/lib/x86_64"}
+    end
+
+    if _OPTIONS["hip"] then
+        defines {"__HIP_PLATFORM_AMD__"}
+        linkLibrariesHIP()
     end
     
     if _OPTIONS["no-opencl"] then
@@ -134,7 +140,23 @@ function linkLibrariesNvidia()
             links {"nvperf_host", "nvperf_target"}
         end
     end
-        
+
+    if _OPTIONS["hip"] then
+        defines {"__HIP_PLATFORM_NVIDIA__"}
+        linkLibrariesHIP()
+    end
+
+    return true
+end
+
+function linkLibrariesHIP()
+    if not _OPTIONS["hip"] then
+        return false
+    end
+
+    defines {"KTT_API_HIP"}
+    links {"amdhip64", "hiprtc"}
+    hipProjects = true
     return true
 end
 
@@ -316,6 +338,12 @@ newoption
 {
     trigger = "cpp",
     description = "Enables compilation of C++ backend (CPU execution)"
+}
+
+newoption
+{
+    trigger = "hip",
+    description = "Enables compilation of HIP backend"
 }
 
 newoption

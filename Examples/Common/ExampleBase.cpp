@@ -24,6 +24,8 @@ string ExampleBase::GetKernelFilePath(string exampleFolderPath, string baseName,
     const string defaultKernelFileSuffix = ".cl";
 #elif KTT_CPP_EXAMPLE
     const string defaultKernelFileSuffix = ".cppkernel";
+#elif KTT_HIP_EXAMPLE
+    const string defaultKernelFileSuffix = ".hip";
 #endif
 
     return kernelPrefix + exampleFolderPath + "/" + baseName + (suffix == nullopt ?defaultKernelFileSuffix : suffix.value());
