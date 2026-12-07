@@ -52,11 +52,9 @@ struct ConstraintPointerComparator
         {
             return aNames < bNames;
         }
-        // Distinct constraints can share the same parameter signature (e.g., two
-        // separately-added shared-memory limits over the same parameter set). Without
-        // a pointer tiebreaker, std::set treats them as equivalent and silently drops
-        // all but one, so the dropped constraints never restrict the tuning space.
-        return a < b;
+        
+        // Distinct constraints can share the same parameter signature
+        return a->GetOrder() < b->GetOrder();
     }
 };
 
