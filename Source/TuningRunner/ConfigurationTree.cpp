@@ -1,5 +1,9 @@
 #include <functional>
+#include <iomanip>
+#include <locale>
+#include <sstream>
 #include <stack>
+#include <variant>
 
 #include <Api/KttException.h>
 #include <TuningRunner/ConfigurationTree.h>
@@ -8,6 +12,27 @@
 
 namespace ktt
 {
+
+namespace
+{
+
+// Text of a parameter value as the fingerprint hashes it. A floating-point value is written in the classic locale with
+// six digits after the decimal point, which is what std::to_string gives in the "C" locale, so the fingerprint does not
+// depend on the locale of the program.
+std::string GetFingerprintValueString(const ParameterPair& pair)
+{
+    if (pair.GetValueType() != ParameterValueType::Double)
+    {
+        return pair.GetValueString();
+    }
+
+    std::ostringstream stream;
+    stream.imbue(std::locale::classic());
+    stream << std::fixed << std::setprecision(6) << std::get<double>(pair.GetValue());
+    return stream.str();
+}
+
+} // anonymous namespace
 
 ConfigurationTree::ConfigurationTree() :
     m_Root(nullptr),
@@ -137,7 +162,7 @@ size_t ConfigurationTree::GetConfigurationFingerprint() const
             KttAssert(parameter != nullptr, "Missing kernel parameter for node level");
             KttAssert(node->GetIndex() < parameter->GetValuesCount(), "Invalid node index for parameter values");
 
-            const std::string value = parameter->GeneratePair(node->GetIndex()).GetValueString();
+            const std::string value = GetFingerprintValueString(parameter->GeneratePair(node->GetIndex()));
             result = FingerprintUtility::HashFunction(result, FingerprintUtility::HashString(value));
         }
 
