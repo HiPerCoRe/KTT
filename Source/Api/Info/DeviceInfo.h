@@ -162,6 +162,7 @@ public:
     void SetGlobalMemorySize(const uint64_t globalMemorySize);
 
     /** @fn void SetLocalMemorySize(const uint64_t localMemorySize)
+      * per block
       * Setter for local memory size of device.
       * @param localMemorySize Local memory size of device.
       */
