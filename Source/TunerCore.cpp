@@ -8,6 +8,7 @@
 #include <ComputeEngine/OpenCl/OpenClEngine.h>
 #include <ComputeEngine/Vulkan/VulkanEngine.h>
 #include <ComputeEngine/Cpp/CppEngine.h>
+#include <ComputeEngine/HIP/HIPEngine.h>
 #include <Output/Deserializer/JsonDeserializer.h>
 #include <Output/Deserializer/JsonT4Deserializer.h>
 #include <Output/Deserializer/XmlDeserializer.h>
@@ -22,6 +23,7 @@
 #include <Utility/Fingerprint/FingerprintUtility.h>
 #include <Utility/Logger/Logger.h>
 #include <TunerCore.h>
+
 
 namespace ktt
 {
@@ -681,6 +683,13 @@ void TunerCore::InitializeComputeEngine([[maybe_unused]] const PlatformIndex pla
         throw KttException("Support for C++ API is not included in this version of KTT framework");
         #endif // KTT_API_CPP
         break;
+    case ComputeApi::HIP:
+        #ifdef KTT_API_HIP
+        m_ComputeEngine = std::make_unique<HIPEngine>(device, queueCount);
+        #else
+        throw KttException("Support for HIP API is not included in this version of KTT framework");
+        #endif
+        break;
     default:
         KttError("Unhandled compute API value");
     }
@@ -718,6 +727,13 @@ void TunerCore::InitializeComputeEngine(const ComputeApi api, [[maybe_unused]] c
         #else
         throw KttException("Support for C++ API is not included in this version of KTT framework");
         #endif // KTT_API_CPP
+        break;
+    case ComputeApi::HIP:
+        #ifdef KTT_API_HIP
+        throw KttException("TODO: Not yet supported");
+        #else
+        throw KttException("Support for HIP API is not included in this version of KTT framework");
+        #endif
         break;
     default:
         KttError("Unhandled compute API value");
