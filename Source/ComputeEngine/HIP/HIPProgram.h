@@ -19,7 +19,7 @@ public:
     ~HIPProgram();
 
     void Build(const std::string& compilerOptions) const;
-    void InitializeSymbolData(HIPKernel kernel) const;
+    void InitializeSymbolData(HIPKernel& kernel) const;
 
     const std::string& GetSource() const;
     std::string GetLoweredName() const;

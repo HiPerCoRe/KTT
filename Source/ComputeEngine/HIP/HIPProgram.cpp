@@ -69,7 +69,7 @@ void HIPProgram::Build(const std::string& compilerOptions) const
     const std::string buildInfo = GetBuildInfo();
 }
 
-void HIPProgram::InitializeSymbolData(const HIPKernel kernel) const
+void HIPProgram::InitializeSymbolData(HIPKernel& kernel) const
 {
     for (const auto* argument : m_SymbolArguments)
     {
