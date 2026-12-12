@@ -32,8 +32,14 @@ HIPKernel::HIPKernel(IdGenerator<ComputeActionId>& generator, const EngineConfig
     // m_Program->InitializeSymbolData(*this);
 }
 
+HIPKernel::~HIPKernel()
+{
+    Logger::LogDebug("Destroying HIP kernel with name " + m_Name);
+    CheckError(hipModuleUnload(m_Module), "hipModuleUnload");
+}
+
 std::unique_ptr<HIPComputeAction> HIPKernel::Launch(const HIPStream& stream, const DimensionVector& globalSize,
-    const DimensionVector& localSize, const std::vector<HIPDevice*>& arguments, const size_t sharedMemorySize)
+    const DimensionVector& localSize, const std::vector<void*>& arguments, const size_t sharedMemorySize)
 {
     std::vector<void*> kernelArguments;
 
@@ -44,7 +50,24 @@ std::unique_ptr<HIPComputeAction> HIPKernel::Launch(const HIPStream& stream, con
 
     const DimensionVector adjustedSize = AdjustGlobalSize(globalSize, localSize);
     const auto id = m_Generator.GenerateId();
-    auto action = std::make_unique<HIPComputeAction>(id, stream.GetId(), shared_from_this(), localSize, adjustedSize);
+    auto action = std::make_unique<HIPComputeAction>(id, stream.GetId(), shared_from_this(), adjustedSize, localSize);
+
+    Logger::LogDebug("Launching kernel " + m_Name + " with compute action id " + std::to_string(id) + ", global thread size: "
+        + adjustedSize.GetString() + ", local thread size: " + localSize.GetString());
+    const auto globalVector = adjustedSize.GetVector();
+    const auto localVector = localSize.GetVector();
+
+    CheckError(hipEventRecord(action->GetStartEvent(), stream.GetStream()), "hipEventRecord");
+    CheckError(hipModuleLaunchKernel(m_Kernel,
+            static_cast<unsigned int>(globalVector[0]), static_cast<unsigned int>(globalVector[1]),static_cast<unsigned int>(globalVector[2]),
+            static_cast<unsigned int>(localVector[0]),static_cast<unsigned int>(localVector[1]), static_cast<unsigned int>(localVector[2]),
+            static_cast<unsigned int>(sharedMemorySize), stream.GetStream(),
+            kernelArguments.data(),
+            nullptr),
+        "hipModuleLaunchKernel");
+    CheckError(hipEventRecord(action->GetEndEvent(), stream.GetStream()), "hipEventRecord");
+
+    return action;
 }
 
 hipFunction_t HIPKernel::GetKernel() const

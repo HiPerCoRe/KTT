@@ -28,7 +28,7 @@ public:
     ~HIPKernel();
 
     std::unique_ptr<HIPComputeAction> Launch(const HIPStream& stream, const DimensionVector& globalSize,
-        const DimensionVector& localSize, const std::vector<HIPDevice*>& arguments, const size_t sharedMemorySize);
+        const DimensionVector& localSize, const std::vector<void*>& arguments, const size_t sharedMemorySize);
 
     hipFunction_t GetKernel() const;
     hipModule_t GetModule() const;
