@@ -128,8 +128,7 @@ void ExampleBase::RunOffline()
     const auto startTime = std::chrono::steady_clock::now();
 
     const auto results = m_tuner->Tune(m_kernel, std::move(m_stopCondition), m_preciseParams);
-    m_tuner->SaveResults(results, "Output", ktt::OutputFormat::XML);
-    m_tuner->SaveResults(results, "Output", ktt::OutputFormat::JSON);
+    SaveTuningResults(results);
 
     const auto endTime = std::chrono::steady_clock::now();
     double elapsed = std::chrono::duration<double>(endTime - startTime).count();
@@ -154,7 +153,13 @@ void ExampleBase::RunOffline()
     m_compilerTuning->Run();
 }
 
-void ExampleBase::RunCheckpoint() 
+void ExampleBase::SaveTuningResults(const std::vector<ktt::KernelResult>& results)
+{
+    m_tuner->SaveResults(results, "Output", ktt::OutputFormat::XML);
+    m_tuner->SaveResults(results, "Output", ktt::OutputFormat::JSON);
+}
+
+void ExampleBase::RunCheckpoint()
 {
     m_tuner->InitializeConfigurationData(m_kernel);
     uint64_t totalConfigurations = m_tuner->GetConfigurationsCount(m_kernel);

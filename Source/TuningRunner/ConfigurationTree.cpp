@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <functional>
 #include <iomanip>
 #include <locale>
@@ -146,32 +147,64 @@ size_t ConfigurationTree::GetConfigurationFingerprint() const
         levelToParameter[pair.second] = pair.first;
     }
 
+    // The walk takes the values of a parameter in ascending order, not in the order in which the user listed them: it
+    // hashes the rank of a value in place of its index and visits the children of a node by rank. The same values
+    // listed in another order therefore give the same fingerprint.
+    std::vector<std::vector<size_t>> levelToRanks(levelToParameter.size());
+
+    for (size_t level = 1; level < levelToParameter.size(); ++level)
+    {
+        KttAssert(levelToParameter[level] != nullptr, "Missing kernel parameter for node level");
+        levelToRanks[level] = FingerprintUtility::GetRanksOfValues(levelToParameter[level]->GetValues());
+    }
+
     while (!stack.empty())
     {
         auto [node, level] = stack.top();
         stack.pop();
 
+        // The root stands for no value and keeps its index.
+        size_t rank = node->GetIndex();
+
+        if (level > 0)
+        {
+            KttAssert(level < levelToRanks.size(), "Invalid parameter level for node");
+            KttAssert(node->GetIndex() < levelToRanks[level].size(), "Invalid node index for parameter values");
+            rank = levelToRanks[level][node->GetIndex()];
+        }
+
         result = FingerprintUtility::HashFunction(result, level);
-        result = FingerprintUtility::HashFunction(result, node->GetIndex());
+        result = FingerprintUtility::HashFunction(result, rank);
         result = FingerprintUtility::HashFunction(result, node->GetChildrenCount());
 
         if (level > 0)
         {
-            KttAssert(level < levelToParameter.size(), "Invalid parameter level for node");
-            const auto *parameter = levelToParameter[level];
-            KttAssert(parameter != nullptr, "Missing kernel parameter for node level");
-            KttAssert(node->GetIndex() < parameter->GetValuesCount(), "Invalid node index for parameter values");
-
-            const std::string value = GetFingerprintValueString(parameter->GeneratePair(node->GetIndex()));
+            const std::string value = GetFingerprintValueString(levelToParameter[level]->GeneratePair(node->GetIndex()));
             result = FingerprintUtility::HashFunction(result, FingerprintUtility::HashString(value));
+        }
+
+        std::vector<const ConfigurationNode*> children;
+        children.reserve(node->GetChildrenCount());
+
+        for (const auto& child : node->GetChildren())
+        {
+            children.push_back(child.get());
+        }
+
+        if (!children.empty())
+        {
+            const auto& ranks = levelToRanks[level + 1];
+            std::sort(children.begin(), children.end(), [&ranks](const ConfigurationNode* first, const ConfigurationNode* second)
+            {
+                return ranks[first->GetIndex()] < ranks[second->GetIndex()];
+            });
         }
 
         // Add all children to the stack in reverse order
         // (to maintain consistent left-to-right traversal order)
-        const auto& children = node->GetChildren();
         for (auto it = children.rbegin(); it != children.rend(); ++it)
         {
-            stack.push({it->get(), level + 1});
+            stack.push({*it, level + 1});
         }
     }
 

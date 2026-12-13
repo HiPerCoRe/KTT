@@ -1,0 +1,171 @@
+#include <catch.hpp>
+
+// The space fingerprint of a tuning space written by hand: it does not depend on the order in which the values of a
+// parameter are listed, and a tuning space whose values are listed in ascending order has the fingerprint it had
+// before the values were ordered. Not remote-specific: the fingerprint is KTT's, so this runs in every build.
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include <Kernel/KernelConstraint/BasicConstraint.h>
+#include <Kernel/KernelParameter.h>
+#include <Kernel/KernelParameterGroup.h>
+#include <KttTypes.h>
+#include <TuningRunner/ConfigurationTree.h>
+
+namespace
+{
+
+using Values = std::vector<ktt::ParameterValue>;
+
+Values Unsigned(const std::vector<uint64_t>& values)
+{
+    return Values(values.cbegin(), values.cend());
+}
+
+// One group of parameters with at most one constraint over all of them. The parameters are given in the order of
+// their names, as a kernel keeps them.
+struct Space
+{
+    explicit Space(const std::vector<std::pair<std::string, Values>>& parameters)
+    {
+        for (const auto& parameter : parameters)
+        {
+            m_Parameters.push_back(std::make_unique<ktt::KernelParameter>(parameter.first, parameter.second, "", false));
+        }
+    }
+
+    void Constrain(const std::vector<size_t>& parameterIndices, ktt::ConstraintFunction function)
+    {
+        std::vector<const ktt::KernelParameter*> parameters;
+
+        for (const size_t index : parameterIndices)
+        {
+            parameters.push_back(m_Parameters[index].get());
+        }
+
+        m_Constraints.push_back(std::make_unique<ktt::BasicConstraint>(parameters, function,
+            static_cast<int>(m_Constraints.size())));
+    }
+
+    ktt::ConfigurationTree BuildTree() const
+    {
+        std::vector<const ktt::KernelParameter*> parameters;
+        std::vector<const ktt::KernelConstraint*> constraints;
+
+        for (const auto& parameter : m_Parameters)
+        {
+            parameters.push_back(parameter.get());
+        }
+
+        for (const auto& constraint : m_Constraints)
+        {
+            constraints.push_back(constraint.get());
+        }
+
+        const ktt::KernelParameterGroup group("group", parameters, constraints);
+        ktt::ConfigurationTree tree;
+        tree.Build(group);
+        return tree;
+    }
+
+    size_t Fingerprint() const
+    {
+        return BuildTree().GetConfigurationFingerprint();
+    }
+
+    std::vector<std::unique_ptr<ktt::KernelParameter>> m_Parameters;
+    std::vector<std::unique_ptr<ktt::KernelConstraint>> m_Constraints;
+};
+
+bool FirstIsSmaller(const std::vector<uint64_t>& values)
+{
+    return values[0] < values[1];
+}
+
+} // namespace
+
+TEST_CASE("Space fingerprint does not depend on the order of the values of a parameter", "[SpaceFingerprint]")
+{
+    SECTION("Without a constraint")
+    {
+        const Space ascending({{"A", Unsigned({8, 16, 32, 64})}, {"B", Unsigned({1, 2})}});
+        const Space reversed({{"A", Unsigned({64, 32, 16, 8})}, {"B", Unsigned({2, 1})}});
+        const Space mixed({{"A", Unsigned({32, 8, 64, 16})}, {"B", Unsigned({1, 2})}});
+
+        REQUIRE(ascending.Fingerprint() == reversed.Fingerprint());
+        REQUIRE(ascending.Fingerprint() == mixed.Fingerprint());
+    }
+
+    SECTION("With a constraint")
+    {
+        Space ascending({{"A", Unsigned({1, 2})}, {"B", Unsigned({1, 2, 3})}});
+        ascending.Constrain({0, 1}, FirstIsSmaller);
+        Space mixed({{"A", Unsigned({2, 1})}, {"B", Unsigned({3, 1, 2})}});
+        mixed.Constrain({0, 1}, FirstIsSmaller);
+
+        REQUIRE(ascending.BuildTree().GetConfigurationsCount() == 3);
+        REQUIRE(mixed.BuildTree().GetConfigurationsCount() == 3);
+        REQUIRE(ascending.Fingerprint() == mixed.Fingerprint());
+    }
+
+    SECTION("With values of other types")
+    {
+        const Space doubles({{"A", Values{0.5, 1.5, 2.5}}});
+        const Space doublesMixed({{"A", Values{2.5, 0.5, 1.5}}});
+        REQUIRE(doubles.Fingerprint() == doublesMixed.Fingerprint());
+
+        const Space strings({{"A", Values{std::string("fast"), std::string("precise"), std::string("safe")}}});
+        const Space stringsMixed({{"A", Values{std::string("safe"), std::string("fast"), std::string("precise")}}});
+        REQUIRE(strings.Fingerprint() == stringsMixed.Fingerprint());
+
+        const Space negative({{"A", Values{int64_t{-2}, int64_t{-1}, int64_t{3}}}});
+        const Space negativeMixed({{"A", Values{int64_t{3}, int64_t{-2}, int64_t{-1}}}});
+        REQUIRE(negative.Fingerprint() == negativeMixed.Fingerprint());
+    }
+}
+
+TEST_CASE("Space fingerprint tells different tuning spaces apart", "[SpaceFingerprint]")
+{
+    const Space space({{"A", Unsigned({8, 16, 32})}, {"B", Unsigned({1, 2})}});
+
+    SECTION("Another value")
+    {
+        const Space other({{"A", Unsigned({8, 16, 64})}, {"B", Unsigned({1, 2})}});
+        REQUIRE(space.Fingerprint() != other.Fingerprint());
+    }
+
+    SECTION("One value more")
+    {
+        const Space other({{"A", Unsigned({8, 16, 32, 64})}, {"B", Unsigned({1, 2})}});
+        REQUIRE(space.Fingerprint() != other.Fingerprint());
+    }
+
+    SECTION("A constraint that removes configurations")
+    {
+        Space other({{"A", Unsigned({8, 16, 32})}, {"B", Unsigned({1, 2})}});
+        other.Constrain({1, 0}, FirstIsSmaller);
+        REQUIRE(other.BuildTree().GetConfigurationsCount() == space.BuildTree().GetConfigurationsCount());
+
+        Space smaller({{"A", Unsigned({1, 2})}, {"B", Unsigned({1, 2})}});
+        const size_t unconstrained = smaller.Fingerprint();
+        smaller.Constrain({0, 1}, FirstIsSmaller);
+        REQUIRE(smaller.BuildTree().GetConfigurationsCount() == 1);
+        REQUIRE(smaller.Fingerprint() != unconstrained);
+    }
+}
+
+TEST_CASE("Space fingerprint of values in ascending order is the one from before the values were ordered", "[SpaceFingerprint]")
+{
+    // Computed with the walk that hashed the index of a value (branch ab/database/iter-01 at e63be2d9).
+    const Space plain({{"A", Unsigned({8, 16, 32, 64})}, {"B", Unsigned({1, 2})}});
+    REQUIRE(plain.Fingerprint() == 10958339871431978283ull);
+
+    Space constrained({{"A", Unsigned({1, 2})}, {"B", Unsigned({1, 2, 3})}});
+    constrained.Constrain({0, 1}, FirstIsSmaller);
+    REQUIRE(constrained.Fingerprint() == 1012068213747268197ull);
+}

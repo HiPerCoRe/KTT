@@ -7,6 +7,7 @@
 #include <Kernel/KernelConstraint/KernelConstraint.h>
 #include <Kernel/KernelDefinition.h>
 #include <Kernel/KernelParameter.h>
+#include <KttTypes.h>
 
 namespace ktt
 {
@@ -19,6 +20,11 @@ public:
 
     static std::size_t HashString(std::string_view value);
     static std::size_t HashFunction(std::size_t base, std::size_t value);
+
+    // For each value of a parameter, its position among the values in ascending order. The space fingerprint uses the
+    // rank in place of the index of the value, so that it does not depend on the order in which the values are listed.
+    // Equal values keep the order in which they are listed.
+    static std::vector<std::size_t> GetRanksOfValues(const std::vector<ParameterValue> &values);
 };
 
 } // namespace ktt

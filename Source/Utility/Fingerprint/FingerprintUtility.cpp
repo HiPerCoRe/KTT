@@ -1,4 +1,6 @@
+#include <algorithm>
 #include <cstdint>
+#include <numeric>
 
 #define XXH_INLINE_ALL
 #include <xxhash.h>
@@ -59,6 +61,27 @@ std::size_t FingerprintUtility::HashFunction(std::size_t base, std::size_t value
     WriteLittleEndian(static_cast<std::uint64_t>(base), data);
     WriteLittleEndian(static_cast<std::uint64_t>(value), data + 8);
     return static_cast<std::size_t>(XXH3_64bits(data, sizeof(data)));
+}
+
+std::vector<std::size_t> FingerprintUtility::GetRanksOfValues(const std::vector<ParameterValue> &values)
+{
+    // Positions of the values, ordered by value. All values of one parameter have the same type, so the comparison of
+    // two variants is the comparison of the values they hold.
+    std::vector<std::size_t> positions(values.size());
+    std::iota(positions.begin(), positions.end(), std::size_t{0});
+    std::stable_sort(positions.begin(), positions.end(), [&values](const std::size_t first, const std::size_t second)
+    {
+        return values[first] < values[second];
+    });
+
+    std::vector<std::size_t> ranks(values.size());
+
+    for (std::size_t rank = 0; rank < positions.size(); ++rank)
+    {
+        ranks[positions[rank]] = rank;
+    }
+
+    return ranks;
 }
 
 } // namespace ktt
