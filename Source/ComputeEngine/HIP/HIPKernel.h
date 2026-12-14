@@ -37,7 +37,7 @@ public:
 private:
     std::string m_Name;
     std::unique_ptr<HIPProgram> m_Program;
-    IdGenerator<ComputeActionId> m_Generator;
+    IdGenerator<ComputeActionId>& m_Generator;
     const EngineConfiguration& m_Configuration;
     hipFunction_t m_Kernel;
     hipModule_t m_Module;

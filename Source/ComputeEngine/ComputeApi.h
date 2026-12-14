@@ -27,7 +27,7 @@ enum class ComputeApi
     */
     Cpp = 4,
 
-    /* Tuner will use HIP as compute API.
+    /** Tuner will use HIP as compute API.
      */
     HIP = 5,
 };

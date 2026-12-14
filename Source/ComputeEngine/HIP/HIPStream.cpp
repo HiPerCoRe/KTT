@@ -1,6 +1,5 @@
 #ifdef KTT_API_HIP
 #include <string>
-#include <hip/hip_runtime_api.h>
 
 #include "HIPUtility.h"
 #include "HIPStream.h"

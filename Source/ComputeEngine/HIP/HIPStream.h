@@ -3,6 +3,7 @@
 #ifdef KTT_API_HIP
 
 #include "KttTypes.h"
+#include <hip/hip_runtime.h>
 
 namespace ktt
 {

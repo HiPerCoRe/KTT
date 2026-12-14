@@ -13,7 +13,9 @@ HIPComputeAction::HIPComputeAction(const ComputeActionId id, const QueueId queue
     m_QueueId(queueId),
     m_Kernel(kernel),
     m_GlobalSize(globalSize),
-    m_LocalSize(localSize)
+    m_LocalSize(localSize),
+    m_Overhead(0),
+    m_CompilationOverhead(0)
 {
     Logger::LogDebug("Initialize HIP compute action with id " + std::to_string(id)
         + " for kernel with name " + kernel->GetName());
@@ -31,6 +33,11 @@ void HIPComputeAction::IncreaseOverhead(const Nanoseconds overhead)
 void HIPComputeAction::IncreaseCompilationOverhead(const Nanoseconds overhead)
 {
     m_CompilationOverhead += overhead;
+}
+
+void HIPComputeAction::IncreasePreciseMeasurementOverhead(const Nanoseconds overhead)
+{
+    m_PreciseMeasurementOverhead += overhead;
 }
 
 void HIPComputeAction::SetComputeId(const KernelComputeId& id)
@@ -85,7 +92,7 @@ ComputationResult HIPComputeAction::GenerateResult() const
     Nanoseconds duration = GetDuration();
     // TODO overhead
 
-    result.SetDurationData(duration, 0, 0, 0, 0);
+    result.SetDurationData(duration, m_Overhead, m_CompilationOverhead, 0, 0);
     result.SetSizeData(m_GlobalSize, m_LocalSize);
     // TODO compilation data
 

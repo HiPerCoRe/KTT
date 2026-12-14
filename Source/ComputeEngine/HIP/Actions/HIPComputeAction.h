@@ -18,6 +18,7 @@ public:
 
     void IncreaseOverhead(const Nanoseconds overhead);
     void IncreaseCompilationOverhead(const Nanoseconds overhead);
+    void IncreasePreciseMeasurementOverhead(const Nanoseconds overhead);
     void SetComputeId(const KernelComputeId& id);
     void WaitForFinish();
 
@@ -41,6 +42,7 @@ private:
     DimensionVector m_LocalSize;
     Nanoseconds m_Overhead;
     Nanoseconds m_CompilationOverhead;
+    Nanoseconds m_PreciseMeasurementOverhead;
     KernelComputeId m_ComputeId;
 };
 

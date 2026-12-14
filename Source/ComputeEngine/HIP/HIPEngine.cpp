@@ -124,7 +124,7 @@ ComputeActionId HIPEngine::RunKernelAsync(const KernelComputeData& data, const Q
         action->SetDurationStdev(result.standardDeviation);
         */
         preciseMeasurementTimer.Stop();
-        // action->IncreasePreciseMeasurementOverhead(preciseMeasurementTimer.GetElapsedTime());
+        action->IncreasePreciseMeasurementOverhead(preciseMeasurementTimer.GetElapsedTime());
     }
     action->IncreaseOverhead(timer.GetElapsedTime());
     action->IncreaseCompilationOverhead(timer.GetElapsedTime());
