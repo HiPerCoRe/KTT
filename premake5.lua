@@ -757,6 +757,16 @@ project "06VectorArgumentCustomizationCuda"
 
 end -- cudaProjects
 
+if hipProjects then
+
+project "03KernelTuningHip"
+    kind "ConsoleApp"
+    files {"Tutorials/03KernelTuning/HipExample/KernelTuningHip.cpp", "Tutorials/03KernelTuning/HipExample/HipKernel.hip"}
+    includedirs {"Source"}
+    links {"ktt"}
+
+end -- hipProjects
+
 if vulkanProjects then
 
 project "01InfoVulkan"
