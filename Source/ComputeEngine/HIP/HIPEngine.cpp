@@ -7,9 +7,13 @@
 #include "HIPDevice.h"
 #include "HIPUtility.h"
 #include "../ComputeEngine.h"
+#include "Actions/HIPComputeAction.h"
 #include "Api/KttException.h"
+#include "Utility/MeasurementUtility.h"
 #include "Utility/Logger/Logger.h"
 #include "Utility/StlHelpers.h"
+#include "Utility/StringUtility.h"
+#include "Utility/Timer/Timer.h"
 
 namespace ktt
 {
@@ -70,25 +74,96 @@ HIPEngine::~HIPEngine()
 
 // Kernel methods
 
-ComputeActionId HIPEngine::RunKernelAsync([[maybe_unused]] const KernelComputeData& data, [[maybe_unused]] const QueueId queueId,
-    [[maybe_unused]] const bool powerMeasurementAllowed, [[maybe_unused]] const std::optional<PreciseMeasurementParameters>& preciseParams)
+ComputeActionId HIPEngine::RunKernelAsync(const KernelComputeData& data, const QueueId queueId,
+    const bool powerMeasurementAllowed, const std::optional<PreciseMeasurementParameters>& preciseParams)
 {
-    ThrowNotImplemented("RunKernelAsync");
+    if (!ContainsKey(m_Streams, queueId))
+    {
+        throw KttException("Invalid HIP stream index: " + std::to_string(queueId));
+    }
+
+    const uint64_t localSize = static_cast<uint64_t>(data.GetLocalSize().GetTotalSize());
+
+    if (localSize > m_DeviceInfo.GetMaxWorkGroupSize())
+    {
+        throw KttException("Block size of " + std::to_string(localSize) + " exceeds current device limit",
+            ExceptionReason::DeviceLimitsExceeded);
+    }
+
+    Timer timer;
+    timer.Start();
+
+    m_Configuration.SetTuningCompilerOptions(data.GetCompilerOptions());
+
+    auto kernel = LoadKernel(data);
+    std::vector<void*> arguments = GetKernelArguments(data.GetArguments());
+
+    // TODO shared memory
+
+    const auto& stream = *m_Streams[queueId];
+    timer.Stop();
+
+    // TODO power measurement
+
+    auto action = kernel->Launch(stream, data.GetGlobalSize(), data.GetLocalSize(), arguments, 0); // TODO shared memory size
+    if (preciseParams.has_value())
+    {
+        Timer preciseMeasurementTimer;
+        preciseMeasurementTimer.Start();
+        const auto& params = preciseParams.value();
+        const auto result = MeasurementUtility::ExecuteWithStableTiming(
+            [&]() -> Nanoseconds {
+                auto a = kernel->Launch(stream, data.GetGlobalSize(), data.GetLocalSize(), arguments, 0); // TODO shared memory size
+                a->WaitForFinish();
+                return a->GetDuration();
+            },
+            params,
+            "HIP");
+/*
+        action->SetDurationFromMultirun(result.duration);
+        action->SetDurationStdev(result.standardDeviation);
+        */
+        preciseMeasurementTimer.Stop();
+        // action->IncreasePreciseMeasurementOverhead(preciseMeasurementTimer.GetElapsedTime());
+    }
+    action->IncreaseOverhead(timer.GetElapsedTime());
+    action->IncreaseCompilationOverhead(timer.GetElapsedTime());
+    action->SetComputeId(data.GetUniqueIdentifier());
+    const auto id = action->GetId();
+    m_ComputeActions[id] = std::move(action);
+    return id;
 }
 
 ComputationResult HIPEngine::WaitForComputeAction([[maybe_unused]] const ComputeActionId id)
 {
-    ThrowNotImplemented("WaitForComputeAction");
+    if (!ContainsKey(m_ComputeActions, id))
+    {
+        throw KttException("Compute action with id " + std::to_string(id) + " was not found");
+    }
+
+    auto& action = *m_ComputeActions[id];
+    action.WaitForFinish();
+    auto result = action.GenerateResult();
+
+    m_ComputeActions.erase(id);
+
+    return result;
 }
 
 void HIPEngine::ClearData([[maybe_unused]] const KernelComputeId& id)
 {
-    // No compute actions are stored yet, so there is nothing to clear.
+    EraseIf(m_ComputeActions, [&id](const auto& pair)
+    {
+       return pair.second->GetComputeId() == id;
+    });
 }
 
 void HIPEngine::ClearKernelData([[maybe_unused]] const std::string& kernelName)
 {
-    // No compute actions are stored yet, so there is nothing to clear.
+    EraseIf(m_ComputeActions, [&kernelName](const auto& pair)
+    {
+        return StartsWith(pair.second->GetComputeId(), kernelName);
+    });
 }
 
 // Profiling methods
@@ -237,6 +312,7 @@ void HIPEngine::SynchronizeQueue(const QueueId queueId)
     }
 
     m_Streams[queueId]->Synchronize();
+    ClearStreamActions(queueId);
 }
 
 void HIPEngine::SynchronizeQueues()
@@ -244,12 +320,16 @@ void HIPEngine::SynchronizeQueues()
     for (auto& stream : m_Streams)
     {
         stream.second->Synchronize();
+        ClearStreamActions(stream.first);
     }
 }
 
 void HIPEngine::SynchronizeDevice()
 {
+    CheckError(hipSetDevice(m_DeviceIndex), "hipSetDevice");
     CheckError(hipDeviceSynchronize(), "hipDeviceSynchronize");
+    m_ComputeActions.clear();
+    m_TransferActions.clear();
 }
 
 // Information retrieval methods
@@ -345,6 +425,51 @@ void HIPEngine::SetCompiler([[maybe_unused]] const std::string& compiler)
     throw KttException("Setting a custom compiler is not supported for HIP backend. "
                        "HIP uses the built-in hiprtc library for kernel compilation.");
 }
+
+std::shared_ptr<HIPKernel> HIPEngine::LoadKernel(const KernelComputeData& data)
+{
+    const auto id = data.GetUniqueIdentifier();
+
+    //TODO cache
+
+    const auto symbolArguments = KernelArgument::GetArgumentsWithMemoryType(data.GetArguments(), ArgumentMemoryType::Symbol);
+    auto kernel = std::make_shared<HIPKernel>(m_ComputeIdGenerator, m_Configuration, data.GetName(), data.GetSource(), data.GetTemplatedName(), symbolArguments);
+
+    return kernel;
+}
+
+std::vector<void*> HIPEngine::GetKernelArguments(const std::vector<KernelArgument*>& arguments)
+{
+    std::vector<void*> result;
+
+    for (auto* argument : arguments)
+    {
+        if (argument->GetMemoryType() != ArgumentMemoryType::Scalar)
+        {
+            // TODO
+            ThrowNotImplemented("GetKernelArguments");
+        }
+
+        auto deviceArgument = argument->GetData();
+        result.push_back(deviceArgument);
+    }
+
+    return result;
+}
+
+void HIPEngine::ClearStreamActions(const QueueId id)
+{
+    EraseIf(m_ComputeActions, [id](const auto& pair)
+    {
+        return pair.second->GetQueueId() == id;
+    });
+
+    EraseIf(m_TransferActions, [id](const auto& pair)
+    {
+        return pair.second->GetQueueId() == id;
+    });
+}
+
 
 } // namespace ktt
 

@@ -16,6 +16,7 @@
 #include "HIPKernel.h"
 #include "HIPStream.h"
 #include "../../KttTypes.h"
+#include "Actions/HIPTransferAction.h"
 
 
 namespace ktt
@@ -101,12 +102,15 @@ private:
     IdGenerator<TransferActionId> m_TransferIdGenerator;
 
     std::map<QueueId, std::unique_ptr<HIPStream>> m_Streams;
-/*
-    std::map<ArgumentId, std::unique_ptr<HIPBuffer>> m_Buffers;
     std::map<ComputeActionId, std::unique_ptr<HIPComputeAction>> m_ComputeActions;
     std::map<TransferActionId, std::unique_ptr<HIPTransferAction>> m_TransferActions;
+
+/*
+    std::map<ArgumentId, std::unique_ptr<HIPBuffer>> m_Buffers;
 */
-    std::shared_ptr<HIPKernel> LoadKernel(const KernelComputeId& kernelId);
+    std::shared_ptr<HIPKernel> LoadKernel(const KernelComputeData& data);
+    std::vector<void*> GetKernelArguments(const std::vector<KernelArgument*>& arguments);
+    void ClearStreamActions(const QueueId id);
 
 };
 
