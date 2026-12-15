@@ -73,21 +73,29 @@ public:
     virtual void SaveResults(const TuningInfo &source, std::vector<KernelResult> results,
         SaveOptions options = {}) const = 0;
 
-    /** @fn virtual std::vector<KernelResult> SimpleGetBestResults(const TuningInfo& source, uint32_t limit = 50) const
+    /** @fn virtual std::optional<std::vector<KernelResult>> SimpleGetBestResults(const TuningInfo& source,
+     * uint32_t limit = 50) const
      * Retrieves the best (fastest) stored results for the tuning problem on a matching device.
      * @param source The TuningInfo containing kernel fingerprint, space info, and device info to search for. Its
      *        spaceInfo.benchmarkName is ignored and may be empty.
-     * @param limit Maximum number of results to return. Default is 50.
-     * @return Results ordered by the stored kernel duration, fastest first.
+     * @param limit Maximum number of results to return. Default is 50. A limit of 0 returns an empty list without
+     *        looking the tuning problem up.
+     * @return Results ordered by the stored kernel duration, fastest first; an empty list when the tuning problem is
+     *         stored but has no result on a matching device; std::nullopt when the kernel or its tuning space is not
+     *         stored, i.e. the tuning problem does not exist yet.
      */
-    virtual std::vector<KernelResult> SimpleGetBestResults(const TuningInfo &source, uint32_t limit = 50) const = 0;
+    virtual std::optional<std::vector<KernelResult>> SimpleGetBestResults(const TuningInfo &source,
+        uint32_t limit = 50) const = 0;
 
-    /** @fn virtual std::vector<KernelResult> GetBestResults(const GetBestResultsQuery& query) const
+    /** @fn virtual std::optional<std::vector<KernelResult>> GetBestResults(const GetBestResultsQuery& query) const
      * Retrieves the best stored results of the runs selected by the query's device and input-data predicates.
-     * @param query Source info, optional device and input-data predicates, and a result limit.
-     * @return Results ordered by the stored kernel duration, fastest first, limited to query.limit.
+     * @param query Source info, optional device and input-data predicates, and a result limit. A limit of 0 returns an
+     *        empty list without looking the tuning problem up.
+     * @return Results ordered by the stored kernel duration, fastest first, limited to query.limit; an empty list when
+     *         the tuning problem is stored but no run passes the predicates; std::nullopt when the kernel or its tuning
+     *         space is not stored, i.e. the tuning problem does not exist yet.
      */
-    virtual std::vector<KernelResult> GetBestResults(const GetBestResultsQuery &query) const = 0;
+    virtual std::optional<std::vector<KernelResult>> GetBestResults(const GetBestResultsQuery &query) const = 0;
 
     /** @fn virtual std::optional<KernelStats> GetStatsForKernel(size_t kernelFingerprint) const
      * Retrieves aggregate statistics for a tuned kernel, together with its name and its benchmark's name.

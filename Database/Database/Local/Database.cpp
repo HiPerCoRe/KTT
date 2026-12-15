@@ -209,15 +209,18 @@ void Database::SaveResults(const TuningInfo &tuningInfo, std::vector<KernelResul
     }
 }
 
-std::vector<KernelResult> Database::SimpleGetBestResults(const TuningInfo &t, uint32_t limit) const
+std::optional<std::vector<KernelResult>> Database::SimpleGetBestResults(const TuningInfo &t, uint32_t limit) const
 {
     ValidateTuningInfo(t);
+
+    if (limit == 0)
+        return std::vector<KernelResult>{};
 
     const auto kernel = KernelRepository::GetKernel(m_Connection, t.spaceInfo.kernelFingerprint);
     if (kernel == std::nullopt)
     {
         ktt::Logger::LogInfo("No results found for this kernel");
-        return {};
+        return std::nullopt;
     }
 
     const auto space = SpaceRepository::GetSpace(
@@ -231,7 +234,7 @@ std::vector<KernelResult> Database::SimpleGetBestResults(const TuningInfo &t, ui
     if (space == std::nullopt)
     {
         ktt::Logger::LogInfo("No results found for this kernel and parameter combination");
-        return {};
+        return std::nullopt;
     }
 
     return ResultRepository::SimpleGetBestResults(
@@ -242,16 +245,16 @@ std::vector<KernelResult> Database::SimpleGetBestResults(const TuningInfo &t, ui
     );
 }
 
-std::vector<KernelResult> Database::GetBestResults(const GetBestResultsQuery &query) const
+std::optional<std::vector<KernelResult>> Database::GetBestResults(const GetBestResultsQuery &query) const
 {
     if (query.limit <= 0)
-        return {};
+        return std::vector<KernelResult>{};
 
     const auto kernel = KernelRepository::GetKernel(m_Connection, query.source.kernelFingerprint);
     if (kernel == std::nullopt)
     {
         ktt::Logger::LogInfo("No results found for this kernel");
-        return {};
+        return std::nullopt;
     }
 
     const auto space = SpaceRepository::GetSpace(
@@ -265,7 +268,7 @@ std::vector<KernelResult> Database::GetBestResults(const GetBestResultsQuery &qu
     if (space == std::nullopt)
     {
         ktt::Logger::LogInfo("No results found for this kernel and parameter combination");
-        return {};
+        return std::nullopt;
     }
 
     // Each result keeps its stored kernel duration (tuning_result.duration), the key the SQL orders by.

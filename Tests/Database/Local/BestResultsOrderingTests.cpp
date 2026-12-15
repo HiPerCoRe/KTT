@@ -21,7 +21,7 @@ TEST_CASE("Database returns best results fastest-first and honours the limit", "
 
     SECTION("All results are returned ordered by kernel duration ascending")
     {
-        const auto loaded = db.SimpleGetBestResults(tuningInfo);
+        const auto loaded = db.SimpleGetBestResults(tuningInfo).value();
 
         REQUIRE(loaded.size() == 3);
         REQUIRE(loaded[0].GetKernelDuration() == 3 * Millisecond);
@@ -31,7 +31,7 @@ TEST_CASE("Database returns best results fastest-first and honours the limit", "
 
     SECTION("Only the fastest results are returned when a limit is given")
     {
-        const auto loaded = db.SimpleGetBestResults(tuningInfo, 2);
+        const auto loaded = db.SimpleGetBestResults(tuningInfo, 2).value();
 
         REQUIRE(loaded.size() == 2);
         REQUIRE(loaded[0].GetKernelDuration() == 3 * Millisecond);
@@ -72,7 +72,7 @@ TEST_CASE("Database GetBestResults orders by kernel duration, not total duration
             MakeResultWithExtraDuration(128, 5 * Millisecond, 0),
         });
 
-        const auto loaded = db.GetBestResults(MakeQuery(tuningInfo, 50));
+        const auto loaded = db.GetBestResults(MakeQuery(tuningInfo, 50)).value();
 
         REQUIRE(loaded.size() == 3);
         REQUIRE(loaded[0].GetKernelDuration() == 3 * Millisecond);
@@ -90,7 +90,7 @@ TEST_CASE("Database GetBestResults orders by kernel duration, not total duration
             db.SaveResults(tuningInfo, {MakeResultWithExtraDuration(64, 9 * Millisecond, 0)});
         db.SaveResults(tuningInfo, {MakeResultWithExtraDuration(128, 3 * Millisecond, 10 * Millisecond)});
 
-        const auto loaded = db.GetBestResults(MakeQuery(tuningInfo, 2));
+        const auto loaded = db.GetBestResults(MakeQuery(tuningInfo, 2)).value();
 
         REQUIRE(loaded.size() == 2);
         REQUIRE(loaded[0].GetKernelDuration() == 3 * Millisecond);
@@ -116,8 +116,8 @@ TEST_CASE("Database GetBestResults orders JSON_T4 results by the stored kernel d
             MakeResultWithExtraDuration(64, 5 * Millisecond, 0),
         }, options);
 
-        const auto simple = db.SimpleGetBestResults(tuningInfo);
-        const auto loaded = db.GetBestResults(MakeQuery(tuningInfo, 50));
+        const auto simple = db.SimpleGetBestResults(tuningInfo).value();
+        const auto loaded = db.GetBestResults(MakeQuery(tuningInfo, 50)).value();
 
         REQUIRE(simple.size() == 2);
         REQUIRE(loaded.size() == 2);
@@ -136,7 +136,7 @@ TEST_CASE("Database GetBestResults orders JSON_T4 results by the stored kernel d
             db.SaveResults(tuningInfo, {MakeResultWithExtraDuration(64, 9 * Millisecond, 0)}, options);
         db.SaveResults(tuningInfo, {MakeResultWithExtraDuration(128, 3 * Millisecond, 10 * Millisecond)}, options);
 
-        const auto loaded = db.GetBestResults(MakeQuery(tuningInfo, 2));
+        const auto loaded = db.GetBestResults(MakeQuery(tuningInfo, 2)).value();
 
         REQUIRE(loaded.size() == 2);
         REQUIRE(loaded[0].GetConfiguration().GetPairs()[0].GetValueUint() == 128);

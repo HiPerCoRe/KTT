@@ -19,7 +19,7 @@ namespace
 std::vector<ktt::KernelResult> SaveAndLoadThroughInterface(const ktt::db::IDatabase &db, const ktt::db::TuningInfo &info)
 {
     db.SaveResults(info, {MakeResult("kernel", 64, 3 * Millisecond), MakeResult("kernel", 128, 1 * Millisecond)});
-    return db.SimpleGetBestResults(info);
+    return db.SimpleGetBestResults(info).value();
 }
 
 } // namespace
@@ -41,7 +41,7 @@ TEST_CASE("Database is usable through the IDatabase interface", "[Database][IDat
 
     const ktt::db::IDatabase &asInterface = db;
     const ktt::db::GetBestResultsQuery query{info.spaceInfo, std::nullopt, std::nullopt, 1};
-    REQUIRE(asInterface.GetBestResults(query).size() == 1);
+    REQUIRE(asInterface.GetBestResults(query).value().size() == 1);
 
     const auto stats = asInterface.GetStatsForKernel(info.spaceInfo.kernelFingerprint);
     REQUIRE(stats.has_value());

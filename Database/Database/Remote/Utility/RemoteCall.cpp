@@ -21,11 +21,19 @@ std::string Quote(const std::string &text)
     return text.substr(0, MaxQuotedBodyLength) + "...";
 }
 
-// Whether a body is a ktt-db error body: a JSON object with a string "error" (endpoints.md, "Errors").
-bool IsErrorBody(const std::string &body)
+// Whether a parsed body is a ktt-db error body: a JSON object with a string "error" (endpoints.md, "Errors").
+bool IsErrorBody(const json &parsed)
 {
-    const json parsed = json::parse(body, nullptr, false);
     return parsed.is_object() && parsed.contains("error") && parsed["error"].is_string();
+}
+
+// The string "code" of a ktt-db error body, or empty when it has none.
+std::string GetErrorCode(const json &errorBody)
+{
+    if (errorBody.contains("code") && errorBody["code"].is_string())
+        return errorBody["code"].get<std::string>();
+
+    return {};
 }
 
 // The server's explanation of an error response: the "error" (and "code") of an ApiErrorBody, or the start of the
@@ -34,12 +42,13 @@ std::string DescribeErrorBody(const std::string &body)
 {
     const json parsed = json::parse(body, nullptr, false);
 
-    if (parsed.is_object() && parsed.contains("error") && parsed["error"].is_string())
+    if (IsErrorBody(parsed))
     {
         std::string text = parsed["error"].get<std::string>();
+        const std::string code = GetErrorCode(parsed);
 
-        if (parsed.contains("code") && parsed["code"].is_string())
-            text += " (code " + parsed["code"].get<std::string>() + ")";
+        if (!code.empty())
+            text += " (code " + code + ")";
 
         return Quote(text);
     }
@@ -53,7 +62,7 @@ std::string DescribeErrorBody(const std::string &body)
 } // namespace
 
 std::optional<json> CallRemote(const RemoteClient &client, const std::string &operation, const std::string_view method,
-    const std::string &path, const json *body, const bool notFoundIsEmpty, long *status)
+    const std::string &path, const json *body, const bool notFoundIsEmpty, long *status, std::string *notFoundCode)
 {
     HttpResponse response;
 
@@ -66,8 +75,18 @@ std::optional<json> CallRemote(const RemoteClient &client, const std::string &op
         throw KttException(operation + " failed: " + client.Redact(error.what()));
     }
 
-    if (response.status == 404 && notFoundIsEmpty && IsErrorBody(response.body))
-        return std::nullopt;
+    if (response.status == 404 && notFoundIsEmpty)
+    {
+        const json errorBody = json::parse(response.body, nullptr, false);
+
+        if (IsErrorBody(errorBody))
+        {
+            if (notFoundCode != nullptr)
+                *notFoundCode = GetErrorCode(errorBody);
+
+            return std::nullopt;
+        }
+    }
 
     const std::string request = std::string(method) + " " + path;
 

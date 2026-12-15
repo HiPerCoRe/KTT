@@ -326,7 +326,7 @@ TEST_CASE("SimpleGetBestResults sends a null benchmark name when it is empty", "
     info.spaceInfo.benchmarkName.clear();
 
     fixture.http->EnqueueResponse(200, R"({"results":[]})");
-    REQUIRE(db.SimpleGetBestResults(info).empty());
+    REQUIRE(db.SimpleGetBestResults(info).value().empty());
 
     const auto requests = fixture.Requests();
     REQUIRE(requests.size() == 1);
@@ -442,7 +442,7 @@ TEST_CASE("SimpleGetBestResults posts the tuning info and the limit", "[Database
 
     auto info = MakeTuningInfo();
     info.spaceInfo.kernelName = "ignored by the server";
-    const auto results = db.SimpleGetBestResults(info, 7);
+    const auto results = db.SimpleGetBestResults(info, 7).value();
 
     const auto requests = fixture.Requests();
     REQUIRE(requests.size() == 1);
@@ -468,19 +468,43 @@ TEST_CASE("SimpleGetBestResults handles the limits on the client", "[Database][R
     Fixture fixture;
     const auto db = fixture.MakeDatabase();
 
-    REQUIRE(db.SimpleGetBestResults(MakeTuningInfo(), 0).empty());
+    REQUIRE(db.SimpleGetBestResults(MakeTuningInfo(), 0).value().empty());
     REQUIRE_THROWS_AS(db.SimpleGetBestResults(MakeTuningInfo(), 1001), ktt::KttException);
     REQUIRE(fixture.Requests().empty());
 
     fixture.http->EnqueueResponse(200, R"({"results":[]})");
-    REQUIRE(db.SimpleGetBestResults(MakeTuningInfo(), 1000).empty());
+    REQUIRE(db.SimpleGetBestResults(MakeTuningInfo(), 1000).value().empty());
     REQUIRE(Body(fixture.Requests().at(0)).at("limit") == 1000);
 
     // The default limit of the interface.
     fixture.http->EnqueueResponse(200, R"({"results":[]})");
     const ktt::db::IDatabase &base = db;
-    REQUIRE(base.SimpleGetBestResults(MakeTuningInfo()).empty());
+    REQUIRE(base.SimpleGetBestResults(MakeTuningInfo()).value().empty());
     REQUIRE(Body(fixture.Requests().at(1)).at("limit") == 50);
+}
+
+TEST_CASE("SimpleGetBestResults returns nullopt for an unknown kernel or space", "[Database][Remote]")
+{
+    Fixture fixture;
+    const auto db = fixture.MakeDatabase();
+
+    // A known tuning problem without matching results is an empty list.
+    fixture.http->EnqueueResponse(200, R"({"results":[]})");
+    const auto known = db.SimpleGetBestResults(MakeTuningInfo());
+    REQUIRE(known.has_value());
+    REQUIRE(known->empty());
+
+    // The server answers an unknown kernel or space with a 404 whose code names the missing part.
+    fixture.http->EnqueueResponse(404, R"({"error":"kernel not found","code":"kernel_not_found"})");
+    REQUIRE(db.SimpleGetBestResults(MakeTuningInfo()) == std::nullopt);
+    fixture.http->EnqueueResponse(404, R"({"error":"space not found","code":"space_not_found"})");
+    REQUIRE(db.SimpleGetBestResults(MakeTuningInfo()) == std::nullopt);
+
+    // Any ktt-db error body counts, also one without a code.
+    fixture.http->EnqueueResponse(404, R"({"error":"not found"})");
+    REQUIRE(db.SimpleGetBestResults(MakeTuningInfo()) == std::nullopt);
+
+    REQUIRE(fixture.Requests().size() == 4);
 }
 
 TEST_CASE("SimpleGetBestResults maps error responses to exceptions", "[Database][Remote]")
@@ -488,10 +512,8 @@ TEST_CASE("SimpleGetBestResults maps error responses to exceptions", "[Database]
     Fixture fixture;
     const auto db = fixture.MakeDatabase(3);
 
-    // The endpoint answers an unknown kernel or space with an empty list, so a 404 means a wrong URL.
-    fixture.http->EnqueueResponse(200, R"({"results":[]})");
-    REQUIRE(db.SimpleGetBestResults(MakeTuningInfo()).empty());
-    fixture.http->EnqueueResponse(404, R"({"error":"not found"})");
+    // A 404 without a ktt-db error body means a wrong URL, not a missing tuning problem.
+    fixture.http->EnqueueResponse(404, "<html><body>404 Not Found</body></html>");
     REQUIRE(ExceptionText([&db] { db.SimpleGetBestResults(MakeTuningInfo()); }).find("HTTP 404")
         != std::string::npos);
     fixture.http->EnqueueResponse(404, "");
@@ -502,7 +524,7 @@ TEST_CASE("SimpleGetBestResults maps error responses to exceptions", "[Database]
     const std::string text = ExceptionText([&db] { db.SimpleGetBestResults(MakeTuningInfo()); });
     REQUIRE(text.find("HTTP 503") != std::string::npos);
     REQUIRE(text.find("query_timeout") != std::string::npos);
-    REQUIRE(fixture.Requests().size() == 4);
+    REQUIRE(fixture.Requests().size() == 3);
 
     // A malformed success body throws a KttException, not a JSON exception.
     fixture.http->EnqueueResponse(200, R"({"results":[{"duration":"x"}]})");
@@ -520,24 +542,26 @@ TEST_CASE("GetBestResults returns nothing for a limit of 0 and rejects a limit a
     const auto db = fixture.MakeDatabase();
     const auto info = MakeTuningInfo();
 
-    REQUIRE(db.GetBestResults(GetBestResultsQuery{info.spaceInfo, std::nullopt, std::nullopt, 0}).empty());
+    REQUIRE(db.GetBestResults(GetBestResultsQuery{info.spaceInfo, std::nullopt, std::nullopt, 0}).value().empty());
     REQUIRE_THROWS_AS(db.GetBestResults(GetBestResultsQuery{info.spaceInfo, std::nullopt, std::nullopt, 1001}),
         ktt::KttException);
     REQUIRE(fixture.Requests().empty());
 }
 
-TEST_CASE("GetBestResults returns nothing for an unknown space", "[Database][Remote]")
+TEST_CASE("GetBestResults returns nullopt for an unknown kernel or space", "[Database][Remote]")
 {
     Fixture fixture;
     const auto db = fixture.MakeDatabase();
     auto info = MakeTuningInfo();
     info.spaceInfo.kernelFingerprint = 14695981039346656037ULL;
 
-    fixture.http->EnqueueResponse(404, R"({"error":"space not found"})");
-    REQUIRE(db.GetBestResults(GetBestResultsQuery{info.spaceInfo, std::nullopt, std::nullopt, 10}).empty());
+    fixture.http->EnqueueResponse(404, R"({"error":"space not found","code":"space_not_found"})");
+    REQUIRE(db.GetBestResults(GetBestResultsQuery{info.spaceInfo, std::nullopt, std::nullopt, 10}) == std::nullopt);
+    fixture.http->EnqueueResponse(404, R"({"error":"kernel not found","code":"kernel_not_found"})");
+    REQUIRE(db.GetBestResults(GetBestResultsQuery{info.spaceInfo, std::nullopt, std::nullopt, 10}) == std::nullopt);
 
     const auto requests = fixture.Requests();
-    REQUIRE(requests.size() == 1);
+    REQUIRE(requests.size() == 2);
     REQUIRE(requests[0].method == "GET");
     REQUIRE(requests[0].url
         == AppUrl + "/kernel/14695981039346656037/space?parameter_fingerprint=111&space_fingerprint=333");
@@ -587,7 +611,7 @@ TEST_CASE("GetBestResults pages through the runs", "[Database][Remote]")
     SECTION("0 runs")
     {
         fixture.http->EnqueueResponse(200, RunPage({}));
-        REQUIRE(db.GetBestResults(query).empty());
+        REQUIRE(db.GetBestResults(query).value().empty());
 
         const auto requests = fixture.Requests();
         REQUIRE(requests.size() == 2);
@@ -601,7 +625,7 @@ TEST_CASE("GetBestResults pages through the runs", "[Database][Remote]")
         fixture.http->EnqueueResponse(200, RunPage(ids));
         fixture.http->EnqueueResponse(200, ResultList({2 * Millisecond, 4 * Millisecond}).dump());
 
-        REQUIRE(Durations(db.GetBestResults(query)) == std::vector<ktt::Nanoseconds>{2 * Millisecond, 4 * Millisecond});
+        REQUIRE(Durations(db.GetBestResults(query).value()) == std::vector<ktt::Nanoseconds>{2 * Millisecond, 4 * Millisecond});
 
         const auto requests = fixture.Requests();
         REQUIRE(requests.size() == 3);
@@ -618,7 +642,7 @@ TEST_CASE("GetBestResults pages through the runs", "[Database][Remote]")
         fixture.http->EnqueueResponse(200, ResultList({1 * Millisecond}).dump());
         fixture.http->EnqueueResponse(200, RunPage({}));
 
-        REQUIRE(db.GetBestResults(query).size() == 1);
+        REQUIRE(db.GetBestResults(query).value().size() == 1);
 
         const auto requests = fixture.Requests();
         REQUIRE(requests.size() == 4);
@@ -634,7 +658,7 @@ TEST_CASE("GetBestResults pages through the runs", "[Database][Remote]")
         fixture.http->EnqueueResponse(200, RunPage({ids[500]}));
         fixture.http->EnqueueResponse(200, ResultList({2 * Millisecond}).dump());
 
-        REQUIRE(Durations(db.GetBestResults(query))
+        REQUIRE(Durations(db.GetBestResults(query).value())
             == std::vector<ktt::Nanoseconds>{1 * Millisecond, 2 * Millisecond, 3 * Millisecond});
 
         const auto requests = fixture.Requests();
@@ -652,18 +676,18 @@ TEST_CASE("GetBestResults pages through the runs", "[Database][Remote]")
         fixture.http->EnqueueResponse(200, RunPage({ids[499], ids[500], ids[501]}));
         fixture.http->EnqueueResponse(200, ResultList({2 * Millisecond}).dump());
 
-        REQUIRE(db.GetBestResults(query).size() == 2);
+        REQUIRE(db.GetBestResults(query).value().size() == 2);
 
         const auto requests = fixture.Requests();
         REQUIRE(requests.size() == 5);
         REQUIRE(Body(requests[4]).at("run_ids") == json{ids[500], ids[501]});
     }
 
-    SECTION("a 404 while paging returns nothing")
+    SECTION("a 404 while paging returns nullopt: the space is gone")
     {
         fixture.http->EnqueueResponse(200, RunPage(RunIds(1)));
         fixture.http->EnqueueResponse(404, R"({"error":"space not found"})");
-        REQUIRE(db.GetBestResults(query).empty());
+        REQUIRE(db.GetBestResults(query) == std::nullopt);
     }
 
     SECTION("an error while paging throws")
@@ -704,7 +728,7 @@ TEST_CASE("GetBestResults applies the predicates on the client", "[Database][Rem
 
         const GetBestResultsQuery query{info.spaceInfo, [](const ktt::db::DeviceInfo &) { return false; },
             std::nullopt, 10};
-        REQUIRE(db.GetBestResults(query).empty());
+        REQUIRE(db.GetBestResults(query).value().empty());
         REQUIRE(fixture.Requests().size() == 2);
     }
 
@@ -720,7 +744,7 @@ TEST_CASE("GetBestResults applies the predicates on the client", "[Database][Rem
             seen.push_back(device);
             return device.computeApi == ktt::ComputeApi::CUDA;
         }, std::nullopt, 10};
-        REQUIRE(db.GetBestResults(query).size() == 1);
+        REQUIRE(db.GetBestResults(query).value().size() == 1);
 
         REQUIRE(seen.size() == 4);
         REQUIRE(seen[0].name == "Test CPU");
@@ -823,7 +847,7 @@ TEST_CASE("GetBestResults merges the pages by kernel duration and trims to the l
             ResultOut(MakeResult("kernel", 3, 3 * Millisecond), ktt::OutputFormat::JSON_T4, ktt::TimeUnit::Microseconds)}}};
     fixture.http->EnqueueResponse(200, second.dump());
 
-    const auto results = db.GetBestResults(GetBestResultsQuery{info.spaceInfo, std::nullopt, std::nullopt, 4});
+    const auto results = db.GetBestResults(GetBestResultsQuery{info.spaceInfo, std::nullopt, std::nullopt, 4}).value();
 
     REQUIRE(Durations(results)
         == std::vector<ktt::Nanoseconds>{1 * Millisecond, 2 * Millisecond, 2 * Millisecond, 3 * Millisecond});

@@ -23,6 +23,7 @@
 #include <Database/Utility/DataDirectory.h>
 #include <Database/Utility/TuningInfoValidation.h>
 #include <Database/Utility/Uuid.h>
+#include <Utility/Logger/Logger.h>
 
 #if !defined(KTT_REMOTE_DATABASE_HOST)
 // The ktt-db server of this build. premake sets it from --remote-database-host; the default is the FI MUNI server (needs the FI MUNI VPN).
@@ -70,6 +71,16 @@ std::vector<KernelResult> ToKernelResults(const wire::ResultList &list)
         results.push_back(result.ToKernelResult());
 
     return results;
+}
+
+// Logs, as the local Database does, which part of a tuning problem the server does not have: the code of its 404 is
+// kernel_not_found or space_not_found (empty from a server that does not send one).
+void LogMissingTuningProblem(const std::string &operation, const std::string &notFoundCode)
+{
+    if (notFoundCode == "kernel_not_found")
+        Logger::LogInfo(operation + ": no results found for this kernel");
+    else
+        Logger::LogInfo(operation + ": no results found for this kernel and parameter combination");
 }
 
 void CheckLimit(const std::string &operation, const uint32_t limit)
@@ -143,43 +154,57 @@ void RemoteDatabase::SaveResults(const TuningInfo &source, std::vector<KernelRes
     UploadMissingSourceCode(*this, m_SourceCodeProvider, source.spaceInfo.kernelFingerprint, response.kernelHasCode);
 }
 
-std::vector<KernelResult> RemoteDatabase::SimpleGetBestResults(const TuningInfo &source, const uint32_t limit) const
+std::optional<std::vector<KernelResult>> RemoteDatabase::SimpleGetBestResults(const TuningInfo &source,
+    const uint32_t limit) const
 {
     static const std::string Operation = "RemoteDatabase::SimpleGetBestResults";
     ValidateTuningInfo(source);
 
     if (limit == 0)
-        return {};
+        return std::vector<KernelResult>{};
 
     CheckLimit(Operation, limit);
 
-    return TranslateRemote(Operation, *m_Client, [&]() -> std::vector<KernelResult>
+    return TranslateRemote(Operation, *m_Client, [&]() -> std::optional<std::vector<KernelResult>>
     {
         const json body = wire::BestResultsRequest{wire::TuningInfo::From(source), limit};
-        // The endpoint answers an unknown kernel or space with an empty list, so a 404 is an error here.
-        const auto response = CallRemote(*m_Client, Operation, "POST", "/result/best", &body, false);
+        // The endpoint answers an unknown kernel or space with a 404 whose code names the missing part.
+        std::string notFoundCode;
+        const auto response = CallRemote(*m_Client, Operation, "POST", "/result/best", &body, true, nullptr,
+            &notFoundCode);
+
+        if (!response)
+        {
+            LogMissingTuningProblem(Operation, notFoundCode);
+            return std::nullopt;
+        }
+
         return ToKernelResults(response->get<wire::ResultList>());
     });
 }
 
-std::vector<KernelResult> RemoteDatabase::GetBestResults(const GetBestResultsQuery &query) const
+std::optional<std::vector<KernelResult>> RemoteDatabase::GetBestResults(const GetBestResultsQuery &query) const
 {
     static const std::string Operation = "RemoteDatabase::GetBestResults";
 
     if (query.limit == 0)
-        return {};
+        return std::vector<KernelResult>{};
 
     CheckLimit(Operation, query.limit);
 
-    return TranslateRemote(Operation, *m_Client, [&]() -> std::vector<KernelResult>
+    return TranslateRemote(Operation, *m_Client, [&]() -> std::optional<std::vector<KernelResult>>
     {
         const std::string kernelPath = "/kernel/" + wire::FingerprintToString(query.source.kernelFingerprint);
+        std::string notFoundCode;
         const auto space = CallRemote(*m_Client, Operation, "GET", kernelPath + "/space?parameter_fingerprint="
             + wire::FingerprintToString(query.source.parameterFingerprint) + "&space_fingerprint="
-            + wire::FingerprintToString(query.source.spaceFingerprint), nullptr, true);
+            + wire::FingerprintToString(query.source.spaceFingerprint), nullptr, true, nullptr, &notFoundCode);
 
         if (!space)
-            return {};
+        {
+            LogMissingTuningProblem(Operation, notFoundCode);
+            return std::nullopt;
+        }
 
         const std::string spacePath =
             kernelPath + "/space/" + std::to_string(space->get<wire::FindSpaceResponse>().spaceId);
@@ -193,8 +218,9 @@ std::vector<KernelResult> RemoteDatabase::GetBestResults(const GetBestResultsQue
             const auto page = CallRemote(*m_Client, Operation, "GET", spacePath + "/run?offset=" + std::to_string(offset)
                 + "&limit=" + std::to_string(RunPageSize), nullptr, true);
 
+            // A 404 here: the space is gone or no longer visible, so the tuning problem does not exist any more.
             if (!page)
-                return {};
+                return std::nullopt;
 
             const auto runs = page->get<wire::SpaceRunsResponse>().runs;
             wire::RunResultsRequest request{{}, query.limit};
@@ -223,7 +249,7 @@ std::vector<KernelResult> RemoteDatabase::GetBestResults(const GetBestResultsQue
                 const auto response = CallRemote(*m_Client, Operation, "POST", spacePath + "/result", &body, true);
 
                 if (!response)
-                    return {};
+                    return std::nullopt;
 
                 auto batch = ToRankedResults(response->get<wire::ResultList>());
 

@@ -40,7 +40,7 @@ ktt::db::TuningInfo MakeCudaDevice(const std::string &name, const uint32_t major
 // Number of stored results SimpleGetBestResults finds for the given device.
 size_t CountMatches(const ktt::db::Database &db, const ktt::db::TuningInfo &device)
 {
-    return db.SimpleGetBestResults(device).size();
+    return db.SimpleGetBestResults(device).value().size();
 }
 
 } // namespace
@@ -137,14 +137,14 @@ TEST_CASE("Database does not match devices across compute APIs by capability", "
 
     SECTION("A CUDA query does not match a stored OpenCL device of another model")
     {
-        const auto loaded = db.SimpleGetBestResults(MakeCudaDevice("GPU B", 8, 6));
+        const auto loaded = db.SimpleGetBestResults(MakeCudaDevice("GPU B", 8, 6)).value();
         REQUIRE(loaded.size() == 1);
         REQUIRE(loaded[0].GetKernelDuration() == 5 * Millisecond);
     }
 
     SECTION("The same model matches across compute APIs")
     {
-        const auto loaded = db.SimpleGetBestResults(MakeExtensionsDevice("GPU A", ktt::ComputeApi::Vulkan));
+        const auto loaded = db.SimpleGetBestResults(MakeExtensionsDevice("GPU A", ktt::ComputeApi::Vulkan)).value();
         REQUIRE(loaded.size() == 1);
         REQUIRE(loaded[0].GetKernelDuration() == 5 * Millisecond);
     }

@@ -179,13 +179,13 @@ TEST_CASE("Database filters runs by the value of their input", "Database")
 
     const ktt::db::GetBestResultsQuery query{info.spaceInfo, std::nullopt,
         std::function<bool(const std::string &)>([](const std::string &input) { return input == "small"; }), 10};
-    const auto results = db.GetBestResults(query);
+    const auto results = db.GetBestResults(query).value();
 
     REQUIRE(results.size() == 1);
     REQUIRE(results[0].GetKernelDuration() == 5 * Millisecond);
 
     // Without an input predicate, the run without input data is included.
-    REQUIRE(db.GetBestResults({info.spaceInfo, std::nullopt, std::nullopt, 10}).size() == 3);
+    REQUIRE(db.GetBestResults({info.spaceInfo, std::nullopt, std::nullopt, 10}).value().size() == 3);
 }
 
 TEST_CASE("Database sync maps the inputs to the target's benchmarks", "Database")
@@ -252,7 +252,7 @@ TEST_CASE("Database sync creates the inputs of a new kernel under the copied ben
 
     const ktt::db::GetBestResultsQuery query{info.spaceInfo, std::nullopt,
         std::function<bool(const std::string &)>([](const std::string &input) { return input == "atoms=4096"; }), 10};
-    REQUIRE(db.GetBestResults(query).size() == 1);
+    REQUIRE(db.GetBestResults(query).value().size() == 1);
 }
 
 #endif // KTT_DATABASE

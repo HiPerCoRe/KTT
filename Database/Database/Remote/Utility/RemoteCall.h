@@ -17,10 +17,14 @@ namespace ktt::db
 {
 
 /** @fn std::optional<nlohmann::json> CallRemote(const RemoteClient& client, const std::string& operation,
- * std::string_view method, const std::string& path, const nlohmann::json* body, bool notFoundIsEmpty, long* status)
+ * std::string_view method, const std::string& path, const nlohmann::json* body, bool notFoundIsEmpty, long* status,
+ * std::string* notFoundCode)
  * Sends one request and returns its JSON body. Every request may be retried (RetryPolicy::Idempotent): the reads are
  * safe to repeat, and POST /run carries the run id, so the server recognizes a repeated save.
  * @param status If not null, receives the status of a successful response (200 or 201).
+ * @param notFoundCode If not null, receives the "code" of the error body when std::nullopt is returned for a 404, e.g.
+ *        "kernel_not_found" or "space_not_found" for a tuning problem the server does not have; empty when the body
+ *        has no code. Left unchanged otherwise.
  * @return The body of a 200 or 201 response; std::nullopt for 404 when notFoundIsEmpty and the body is a ktt-db error
  *         body. Any other 404 (an unmatched route has an empty body, a proxy sends its own page) throws, so a wrong base
  *         URL is not mistaken for "not found".
@@ -29,7 +33,7 @@ namespace ktt::db
  */
 std::optional<nlohmann::json> CallRemote(const RemoteClient &client, const std::string &operation,
     std::string_view method, const std::string &path, const nlohmann::json *body, bool notFoundIsEmpty,
-    long *status = nullptr);
+    long *status = nullptr, std::string *notFoundCode = nullptr);
 
 /** @struct PredicateError
  * Carries an exception thrown by a user's predicate to TranslateRemote, which rethrows the original exception

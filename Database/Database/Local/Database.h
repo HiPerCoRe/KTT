@@ -87,7 +87,7 @@ public:
     void SaveResults(const TuningInfo &source, std::vector<KernelResult> results,
         SaveOptions options = {}) const override;
 
-    /** @fn std::vector<KernelResult> SimpleGetBestResults(const TuningInfo& source, uint32_t limit = 50) const
+    /** @fn std::optional<std::vector<KernelResult>> SimpleGetBestResults(const TuningInfo& source, uint32_t limit = 50) const
      * Retrieves the best (fastest) kernel results for a given kernel and tuning configuration.
      * Queries the database for the best execution results matching the specified kernel, space and device. The names in
      * TuningInfo::spaceInfo are not used, but the TuningInfo is validated as for SaveResults. A stored run's
@@ -98,14 +98,19 @@ public:
      * deserialized, KTT's global time unit is switched to that unit and then restored, so this method is not
      * thread-safe with respect to other code that reads or sets the time unit.
      * @param source The TuningInfo containing kernel fingerprint, space info, and device info to search for.
-     * @param limit Maximum number of results to return. Default is 50.
+     * @param limit Maximum number of results to return. Default is 50. A limit of 0 returns an empty list without
+     *        looking the kernel up.
      * @return Vector of KernelResult objects sorted by the kernel duration stored at save time (tuning_result.duration,
      *         KernelResult::GetKernelDuration when the result was saved), fastest first. For JSON_T4 results the
      *         loaded GetKernelDuration is the original total duration, because that format keeps only the total.
+     *         Empty when the kernel and space are stored but no run is on a matching device; std::nullopt (with an
+     *         info message naming the kernel or the space) when the kernel or the space is not stored, i.e. the tuning
+     *         problem does not exist yet.
      */
-    std::vector<KernelResult> SimpleGetBestResults(const TuningInfo &source, uint32_t limit = 50) const override;
+    std::optional<std::vector<KernelResult>> SimpleGetBestResults(const TuningInfo &source,
+        uint32_t limit = 50) const override;
 
-    /** @fn std::vector<KernelResult> GetBestResults(const GetBestResultsQuery& query) const
+    /** @fn std::optional<std::vector<KernelResult>> GetBestResults(const GetBestResultsQuery& query) const
      * Retrieves the best kernel results using advanced query filters and predicates.
      * Allows complex queries with device and string (input data) predicates for fine-grained filtering.
      * Runs are paginated internally, and the best results of each page are merged by the kernel duration stored at
@@ -115,9 +120,11 @@ public:
      * @param query A GetBestResultsQuery struct containing source info, optional device and string predicates,
      *              and a result limit.
      * @return Vector of KernelResult objects sorted by the stored kernel duration (fastest first), limited to the
-     *         specified count.
+     *         specified count. Empty for a limit of 0 (without a lookup) and when no run of the stored space passes
+     *         the predicates; std::nullopt (with an info message) when the kernel or the space is not stored, i.e.
+     *         the tuning problem does not exist yet.
      */
-    std::vector<KernelResult> GetBestResults(const GetBestResultsQuery &query) const override;
+    std::optional<std::vector<KernelResult>> GetBestResults(const GetBestResultsQuery &query) const override;
 
     /** @fn std::optional<KernelStats> GetStatsForKernel(size_t kernelFingerprint) const
      * Retrieves statistical information for a given kernel.

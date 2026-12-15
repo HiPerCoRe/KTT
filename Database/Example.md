@@ -77,7 +77,10 @@ const auto tuningInfo = m_tuner.GetDatabaseTuningInfo(m_kernel);
 ## Get stored results
 
 Query the fastest stored results for a tuning problem. The simple form returns
-them directly (up to `limit`, default 50), fastest stored kernel duration first. It
+them directly (up to `limit`, default 50), fastest stored kernel duration first. Both
+forms return `std::nullopt` when the kernel or its tuning space is not stored yet, so a
+new tuning problem is told apart from a known one without matching results (an empty
+list). It
 uses results from the same device model, and on CUDA also from other models
 with the same compute capability major version and a minor version at most one
 apart (see [README.md](README.md#load-results-and-stats)):
@@ -100,8 +103,16 @@ const ktt::db::GetBestResultsQuery query{
 };
 const auto queryResults = db.GetBestResults(query);
 
-std::cout << "Loaded " << simpleResults.size() << " best result(s) from the database "
-          << "(" << queryResults.size() << " via CUDA-filtered query)." << std::endl;
+if (!simpleResults)
+{
+    std::cout << "This tuning problem is not in the database yet." << std::endl;
+}
+else
+{
+    std::cout << "Loaded " << simpleResults->size() << " best result(s) from the database "
+              << "(" << queryResults.value_or(std::vector<ktt::KernelResult>{}).size()
+              << " via CUDA-filtered query)." << std::endl;
+}
 ```
 
 Loading reads the stored durations in the time unit the results were saved
@@ -114,9 +125,9 @@ Running a configuration is a KTT operation (`m_tuner.Run`), not a database one â
 the database only supplies the configuration:
 
 ```cpp
-if (!simpleResults.empty())
+if (simpleResults && !simpleResults->empty())
 {
-    const auto bestConfig = simpleResults[0].GetConfiguration();
+    const auto bestConfig = simpleResults->front().GetConfiguration();
     const auto bestResult = m_tuner.Run(m_kernel, bestConfig, {});
     std::cout << "Re-ran best known configuration: "
               << bestResult.GetTotalDuration() << " ns" << std::endl;
@@ -201,8 +212,8 @@ From [Database/Local/Database.h](Database/Local/Database.h):
 | `Database(std::filesystem::path)` | Open/create a DB at a custom path. |
 | `Database(sqlite3*)` | Adopt an already-open connection (not owned; caller closes it). |
 | `SaveResults(tuningInfo, results, options = {})` | Persist a run's `KernelResult`s with the active time unit; `spaceInfo.benchmarkName` must not be empty. |
-| `SimpleGetBestResults(tuningInfo, limit = 50)` | Fastest stored results for a tuning problem on a matching device; the benchmark name is ignored and may be empty. |
-| `GetBestResults(query)` | Best results with device / input-data predicates. |
+| `SimpleGetBestResults(tuningInfo, limit = 50)` | Fastest stored results for a tuning problem on a matching device; the benchmark name is ignored and may be empty. `std::nullopt` when the kernel or space is not stored. |
+| `GetBestResults(query)` | Best results with device / input-data predicates; `std::nullopt` when the kernel or space is not stored. |
 | `GetStatsForKernel(kernelFingerprint)` | Aggregate counts (spaces, devices, runs, results), the kernel name and the benchmark name; `std::nullopt` if unknown. |
 | `SyncFrom(const Database&)` | Merge runs from another DB (path, in-memory or connection) by GUID; returns count added. |
 

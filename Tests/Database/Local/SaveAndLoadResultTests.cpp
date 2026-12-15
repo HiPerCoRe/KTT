@@ -15,7 +15,7 @@ TEST_CASE("Database stores a result and loads it back", "Database")
 
     db.SaveResults(tuningInfo, {MakeResult("simpleKernel", 64, 5 * Millisecond)});
 
-    const auto loaded = db.SimpleGetBestResults(tuningInfo);
+    const auto loaded = db.SimpleGetBestResults(tuningInfo).value();
 
     REQUIRE(loaded.size() == 1);
     REQUIRE(loaded[0].GetKernelName() == "simpleKernel");

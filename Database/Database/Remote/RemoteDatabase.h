@@ -149,30 +149,36 @@ public:
     void SaveResults(const TuningInfo &source, std::vector<KernelResult> results,
         SaveOptions options = {}) const override;
 
-    /** @fn std::vector<KernelResult> SimpleGetBestResults(const TuningInfo& source, uint32_t limit = 50) const
+    /** @fn std::optional<std::vector<KernelResult>> SimpleGetBestResults(const TuningInfo& source, uint32_t limit = 50) const
      * Retrieves the best stored results for the tuning problem on a matching device (POST /ktt-db/app/result/best):
      * the same device model, or for CUDA the same compute capability major and a minor within +-1, as locally. Only
      * runs the API key can see are searched.
      * @param source The TuningInfo containing kernel fingerprint, space info, and device info to search for.
      * @param limit Maximum number of results to return, at most 1000. 0 returns no results without a request.
-     * @return Results ordered by the stored kernel duration, fastest first; empty for an unknown kernel or space.
+     * @return Results ordered by the stored kernel duration, fastest first; empty when the space is known but has no
+     *         visible run on a matching device. std::nullopt when the server answers 404 because the kernel or the
+     *         space is unknown or the key cannot see it, i.e. the tuning problem does not exist yet; an info message
+     *         says which part is missing (the code kernel_not_found or space_not_found of the 404).
      * @throw KttException If source is invalid, limit is above 1000, or the request fails.
      */
-    std::vector<KernelResult> SimpleGetBestResults(const TuningInfo &source, uint32_t limit = 50) const override;
+    std::optional<std::vector<KernelResult>> SimpleGetBestResults(const TuningInfo &source,
+        uint32_t limit = 50) const override;
 
-    /** @fn std::vector<KernelResult> GetBestResults(const GetBestResultsQuery& query) const
+    /** @fn std::optional<std::vector<KernelResult>> GetBestResults(const GetBestResultsQuery& query) const
      * Retrieves the best stored results of the runs selected by the query's predicates. The predicates run on the
      * client, so this takes several requests: the space is looked up, its runs are read in pages of 500, and the
      * results of the selected runs of each page are fetched and merged by kernel duration. As locally, a run without
      * input data is left out when an input predicate is set. A run listed twice (offset paging can shift while runs
      * are being saved) is used once. Only runs the API key can see are searched.
      * @param query Source info, optional device and input-data predicates, and a result limit of at most 1000.
-     * @return Results ordered by the stored kernel duration, fastest first, limited to query.limit; empty for an
-     *         unknown kernel or space and for a limit of 0.
+     * @return Results ordered by the stored kernel duration, fastest first, limited to query.limit; empty for a limit
+     *         of 0 (without a request) and when no visible run passes the predicates. std::nullopt when the kernel or
+     *         the space is unknown or not visible to the key, i.e. the tuning problem does not exist yet (an info
+     *         message names the missing part), and when the space disappears while its runs are read.
      * @throw KttException If query.limit is above 1000 or a request fails. An exception thrown by a predicate
      *        propagates.
      */
-    std::vector<KernelResult> GetBestResults(const GetBestResultsQuery &query) const override;
+    std::optional<std::vector<KernelResult>> GetBestResults(const GetBestResultsQuery &query) const override;
 
     /** @fn std::optional<KernelStats> GetStatsForKernel(size_t kernelFingerprint) const
      * Retrieves aggregate statistics for a kernel (GET /ktt-db/app/kernel/{kernel_fingerprint}/stats). The counts

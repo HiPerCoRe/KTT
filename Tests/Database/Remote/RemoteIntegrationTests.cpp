@@ -76,7 +76,7 @@ TEST_CASE("RemoteDatabase saves and reads results on a ktt-db server", "[.integr
     }
 
     REQUIRE_FALSE(initialStats.has_value());
-    REQUIRE(db.SimpleGetBestResults(info).empty());
+    REQUIRE(db.SimpleGetBestResults(info) == std::nullopt);
 
     {
         const ktt::db::TimeUnitGuard unit(ktt::TimeUnit::Microseconds);
@@ -85,13 +85,13 @@ TEST_CASE("RemoteDatabase saves and reads results on a ktt-db server", "[.integr
 
     db.SaveResults(info, {MakeResult("kernel", 128, 1 * Millisecond)}, {ktt::OutputFormat::JSON_T4, 2});
 
-    const auto best = db.SimpleGetBestResults(info, 2);
+    const auto best = db.SimpleGetBestResults(info, 2).value();
     REQUIRE(best.size() == 2);
     REQUIRE(best[0].GetKernelDuration() == 1 * Millisecond);
     REQUIRE(best[1].GetKernelDuration() == 2 * Millisecond);
 
     const auto filtered = db.GetBestResults({info.spaceInfo, std::nullopt,
-        [](const std::string &input) { return input == "integration"; }, 10});
+        [](const std::string &input) { return input == "integration"; }, 10}).value();
     REQUIRE(filtered.size() == 3);
     REQUIRE(filtered[2].GetKernelDuration() == 3 * Millisecond);
 

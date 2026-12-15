@@ -72,6 +72,17 @@ time, in nanoseconds, which leaves out the extra duration of the launcher), so t
 in `JSON_T4`, the loaded `GetKernelDuration` can differ from that key, because the T4 format keeps only the total
 duration and loads it as the kernel duration.
 
+Both return `std::optional<std::vector<KernelResult>>`, which tells a new tuning problem apart from a known one without
+matching results:
+
+| Return value | Meaning |
+|---|---|
+| `std::nullopt` | The kernel or its tuning space (parameter and space fingerprints) is not stored: the tuning problem does not exist yet. |
+| An empty list | The tuning problem is stored, but no result matches (device, predicates), or the limit is 0. |
+| A list | The fastest matching results. |
+
+A limit of 0 returns an empty list without looking anything up.
+
 `SimpleGetBestResults` uses a stored result when its run's device matches the queried device:
 
 - the same model, that is the same device name, vendor and type, on any compute API; or
@@ -208,7 +219,7 @@ local `Database`, with these differences:
 | Errors | `KttException` | `KttException` for every failure: network errors, error statuses (with the server's message and the HTTP status) and malformed responses. An unknown kernel or space is not an error: the reads return no results, and `GetStatsForKernel` returns `std::nullopt`. |
 | Output format | JSON, JSON T4 or XML | JSON and JSON T4. A result saved with `OutputFormat::XML` is stored as JSON (a warning is logged once). |
 | JSON indentation | `SaveOptions::indent` is applied | Ignored: the server stores the result as a JSON value. |
-| `limit` | Any value | At most 1000 for `SimpleGetBestResults` and `GetBestResults`; a larger limit throws without a request. A limit of 0 returns no results without a request. |
+| `limit` | Any value | At most 1000 for `SimpleGetBestResults` and `GetBestResults`; a larger limit throws without a request. A limit of 0 returns an empty list without a request. An unknown kernel or space returns `std::nullopt`: the server answers `404` with the code `kernel_not_found` or `space_not_found`. |
 | Which data is read | The whole file | Only what is linked to the realms of the API key. `GetStatsForKernel` counts only those runs, results, devices and spaces (a space counts when it has a visible run). |
 | `KernelStats` names | The stored kernel and benchmark names | The `kernel_name` (may be `null`, read as `std::nullopt`) and `benchmark_name` the server returns. |
 | Names | Stored when the kernel or space is created | Sent with every save (`kernel_name`, `benchmark_name`, `space_name`). The server stores them when the kernel or space is created; an empty benchmark name is rejected by the client before a save is sent. A lookup sends `benchmark_name` as `null` when it is empty. |

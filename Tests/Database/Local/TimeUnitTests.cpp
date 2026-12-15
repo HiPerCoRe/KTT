@@ -123,12 +123,12 @@ TEST_CASE("Database loads durations in the time unit they were saved with", "Dat
 
     SECTION("SimpleGetBestResults")
     {
-        RequireOriginalDurations(db.SimpleGetBestResults(tuningInfo));
+        RequireOriginalDurations(db.SimpleGetBestResults(tuningInfo).value());
     }
 
     SECTION("GetBestResults")
     {
-        RequireOriginalDurations(db.GetBestResults({tuningInfo.spaceInfo, std::nullopt, std::nullopt, 50}));
+        RequireOriginalDurations(db.GetBestResults({tuningInfo.spaceInfo, std::nullopt, std::nullopt, 50}).value());
     }
 
     // Loading switches the unit only while it deserializes.
@@ -151,7 +151,7 @@ TEST_CASE("Database stores the time unit per run", "Database")
     REQUIRE(QueryText(connection.handle, "SELECT time_unit FROM tuning_run WHERE id = 2") == "microseconds");
 
     ktt::TimeConfiguration::GetInstance().SetTimeUnit(ktt::TimeUnit::Seconds);
-    RequireOriginalDurations(db.GetBestResults({tuningInfo.spaceInfo, std::nullopt, std::nullopt, 50}));
+    RequireOriginalDurations(db.GetBestResults({tuningInfo.spaceInfo, std::nullopt, std::nullopt, 50}).value());
 }
 
 TEST_CASE("Database sync copies the time unit of each run", "Database")
@@ -177,7 +177,7 @@ TEST_CASE("Database sync copies the time unit of each run", "Database")
     REQUIRE(db.SyncFrom(ktt::db::Database(path)) == 1);
 
     REQUIRE(QueryText(connection.handle, "SELECT time_unit FROM tuning_run") == "microseconds");
-    RequireOriginalDurations(db.SimpleGetBestResults(tuningInfo));
+    RequireOriginalDurations(db.SimpleGetBestResults(tuningInfo).value());
 
     std::filesystem::remove(path);
 }

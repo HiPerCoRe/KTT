@@ -349,17 +349,17 @@ TEST_CASE("Database lookups accept an empty benchmark name", "Database")
     auto lookup = MakeTuningInfo();
     lookup.spaceInfo.benchmarkName.clear();
 
-    const auto simple = db.SimpleGetBestResults(lookup);
+    const auto simple = db.SimpleGetBestResults(lookup).value();
     REQUIRE(simple.size() == 2);
     REQUIRE(simple[0].GetKernelName() == "fast");
 
     const ktt::db::GetBestResultsQuery query{lookup.spaceInfo, std::nullopt, std::nullopt, 10};
-    const auto best = db.GetBestResults(query);
+    const auto best = db.GetBestResults(query).value();
     REQUIRE(best.size() == 2);
     REQUIRE(best[0].GetKernelName() == "fast");
 
     // Another benchmark name is ignored as well.
     lookup.spaceInfo.benchmarkName = "Some other benchmark";
-    REQUIRE(db.SimpleGetBestResults(lookup).size() == 2);
+    REQUIRE(db.SimpleGetBestResults(lookup).value().size() == 2);
     REQUIRE(QueryInt(connection.handle, "SELECT COUNT(*) FROM tuning_benchmark") == 1);
 }

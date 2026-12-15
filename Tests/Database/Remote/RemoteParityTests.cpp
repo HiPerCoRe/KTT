@@ -83,6 +83,13 @@ std::vector<View> Views(const std::vector<ktt::KernelResult> &results)
     return views;
 }
 
+std::optional<std::vector<View>> Views(const std::optional<std::vector<ktt::KernelResult>> &results)
+{
+    if (!results)
+        return std::nullopt;
+    return Views(*results);
+}
+
 ktt::db::DeviceInfo CudaDevice(const std::string &name, const uint32_t major, const uint32_t minor)
 {
     ktt::db::DeviceInfo device;
@@ -184,18 +191,23 @@ TEST_CASE("Remote and local SimpleGetBestResults agree", "[Database][Remote][Par
         }
     }
 
-    // An unknown kernel and an unknown space give nothing on both.
+    // An unknown kernel and an unknown space give nullopt on both: the tuning problem does not exist yet.
     auto unknown = MakeTuningInfo();
     unknown.spaceInfo.kernelFingerprint = 12345;
-    REQUIRE(pair.remote.SimpleGetBestResults(unknown).empty());
-    REQUIRE(pair.local.SimpleGetBestResults(unknown).empty());
+    REQUIRE(pair.remote.SimpleGetBestResults(unknown) == std::nullopt);
+    REQUIRE(pair.local.SimpleGetBestResults(unknown) == std::nullopt);
     unknown = MakeTuningInfo();
     unknown.spaceInfo.parameterFingerprint = 12345;
-    REQUIRE(pair.remote.SimpleGetBestResults(unknown).empty());
-    REQUIRE(pair.local.SimpleGetBestResults(unknown).empty());
+    REQUIRE(pair.remote.SimpleGetBestResults(unknown) == std::nullopt);
+    REQUIRE(pair.local.SimpleGetBestResults(unknown) == std::nullopt);
+
+    // A known space on a device that matches nothing is an empty list, not nullopt.
+    const auto noMatch = pair.remote.SimpleGetBestResults(queries[5]);
+    REQUIRE(noMatch.has_value());
+    REQUIRE(noMatch->empty());
 
     // A sanity check that the scenario matches something: the 3090 sees itself and the 8.7 device.
-    REQUIRE(Views(pair.remote.SimpleGetBestResults(queries[1])).size() == 3);
+    REQUIRE(pair.remote.SimpleGetBestResults(queries[1]).value().size() == 3);
 }
 
 TEST_CASE("Remote and local GetBestResults agree", "[Database][Remote][Parity]")
@@ -235,12 +247,16 @@ TEST_CASE("Remote and local GetBestResults agree", "[Database][Remote][Parity]")
     }
 
     // A sanity check: the whole space has 7 Ok results.
-    REQUIRE(pair.remote.GetBestResults(queries[0]).size() == 7);
+    REQUIRE(pair.remote.GetBestResults(queries[0]).value().size() == 7);
 
     auto unknown = space;
     unknown.spaceFingerprint = 12345;
-    REQUIRE(pair.remote.GetBestResults({unknown, std::nullopt, std::nullopt, 50}).empty());
-    REQUIRE(pair.local.GetBestResults({unknown, std::nullopt, std::nullopt, 50}).empty());
+    REQUIRE(pair.remote.GetBestResults({unknown, std::nullopt, std::nullopt, 50}) == std::nullopt);
+    REQUIRE(pair.local.GetBestResults({unknown, std::nullopt, std::nullopt, 50}) == std::nullopt);
+    unknown = space;
+    unknown.kernelFingerprint = 12345;
+    REQUIRE(pair.remote.GetBestResults({unknown, std::nullopt, std::nullopt, 50}) == std::nullopt);
+    REQUIRE(pair.local.GetBestResults({unknown, std::nullopt, std::nullopt, 50}) == std::nullopt);
 }
 
 TEST_CASE("Remote and local GetBestResults agree across several pages of runs", "[Database][Remote][Parity]")
@@ -264,12 +280,12 @@ TEST_CASE("Remote and local GetBestResults agree across several pages of runs", 
     for (const auto &query : std::vector<GetBestResultsQuery>{{space, std::nullopt, std::nullopt, 10},
              {space, std::nullopt, isThree, 1000}, {space, std::nullopt, std::nullopt, 1000}})
     {
-        const auto expected = Views(pair.local.GetBestResults(query));
-        REQUIRE(Views(pair.remote.GetBestResults(query)) == expected);
+        const auto expected = Views(pair.local.GetBestResults(query).value());
+        REQUIRE(Views(pair.remote.GetBestResults(query).value()) == expected);
     }
 
     // The best result is in the second page of runs.
-    REQUIRE(pair.remote.GetBestResults({space, std::nullopt, std::nullopt, 1}).at(0).GetKernelDuration()
+    REQUIRE(pair.remote.GetBestResults({space, std::nullopt, std::nullopt, 1}).value().at(0).GetKernelDuration()
         == 481 * Millisecond);
 }
 
@@ -348,11 +364,11 @@ TEST_CASE("Remote and local look up results with an empty benchmark name", "[Dat
 
     for (const IDatabase *db : pair.Both())
     {
-        const auto simple = db->SimpleGetBestResults(lookup);
+        const auto simple = db->SimpleGetBestResults(lookup).value();
         REQUIRE(simple.size() == 2);
         REQUIRE(simple[0].GetKernelName() == "fast");
 
-        const auto best = db->GetBestResults(query);
+        const auto best = db->GetBestResults(query).value();
         REQUIRE(best.size() == 2);
         REQUIRE(best[0].GetKernelName() == "fast");
     }
@@ -395,7 +411,7 @@ TEST_CASE("Remote and local keep the benchmark and share inputs like the server"
         std::function<bool(const std::string &)>([](const std::string &input) { return input == "atoms=4096"; }), 10};
 
     for (const IDatabase *db : pair.Both())
-        REQUIRE(db->GetBestResults(query).size() == 2);
+        REQUIRE(db->GetBestResults(query).value().size() == 2);
 }
 
 #endif // KTT_REMOTE_DATABASE && KTT_DATABASE

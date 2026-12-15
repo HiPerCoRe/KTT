@@ -197,6 +197,15 @@ private:
         return HttpResponse{status, json{{"error", message}}.dump()};
     }
 
+    // The 404 of the server for a tuning problem it does not have: its code names the missing part.
+    HttpResponse TuningProblemNotFound(const std::string &kernelFingerprint) const
+    {
+        if (m_Kernels.count(kernelFingerprint) == 0)
+            return HttpResponse{404, json{{"error", "kernel not found"}, {"code", "kernel_not_found"}}.dump()};
+
+        return HttpResponse{404, json{{"error", "space not found"}, {"code", "space_not_found"}}.dump()};
+    }
+
     static HttpResponse Ok(const json &body, const long status = 200)
     {
         return HttpResponse{status, body.dump()};
@@ -485,13 +494,18 @@ private:
         int64_t limit = 50;
         CheckLimit(request, limit);
 
-        const Space *space = FindSpace(spaceInfo.at("kernel_fingerprint").get<std::string>(),
-            spaceInfo.at("parameter_fingerprint").get<std::string>(), spaceInfo.at("space_fingerprint").get<std::string>());
+        const std::string &kernelFingerprint = spaceInfo.at("kernel_fingerprint").get_ref<const std::string &>();
+        const Space *space = FindSpace(kernelFingerprint, spaceInfo.at("parameter_fingerprint").get<std::string>(),
+            spaceInfo.at("space_fingerprint").get<std::string>());
+
+        if (space == nullptr)
+            return TuningProblemNotFound(kernelFingerprint);
+
         std::vector<const Run *> runs;
 
         for (const auto &run : m_Runs)
         {
-            if (space != nullptr && run.spaceId == space->id && DeviceMatches(info.at("device"), run.device))
+            if (run.spaceId == space->id && DeviceMatches(info.at("device"), run.device))
                 runs.push_back(&run);
         }
 
@@ -505,7 +519,7 @@ private:
             CheckFingerprint(query.at("space_fingerprint")));
 
         if (space == nullptr)
-            return Error(404, "space not found");
+            return TuningProblemNotFound(fingerprint);
 
         return Ok(json{{"space_id", space->id}, {"kernel_id", m_Kernels.at(fingerprint).id}});
     }

@@ -22,7 +22,7 @@ TEST_CASE("Database persists results across reopening the file", "Database")
 
     {
         const ktt::db::Database db(path);
-        const auto loaded = db.SimpleGetBestResults(tuningInfo);
+        const auto loaded = db.SimpleGetBestResults(tuningInfo).value();
 
         REQUIRE(loaded.size() == 1);
         REQUIRE(loaded[0].GetKernelDuration() == 7 * Millisecond);

@@ -59,15 +59,24 @@ public:
         };
         const auto queryResults = db.GetBestResults(query);
 
-        cout << "Loaded " << simpleResults.size() << " best result(s) from the database "
-             << "(" << queryResults.size() << " via CUDA-filtered query)." << endl;
+        // std::nullopt: the kernel or its tuning space is not stored, so this tuning problem is new.
+        if (!simpleResults)
+        {
+            cout << "This tuning problem is not in the database yet." << endl;
+        }
+        else
+        {
+            cout << "Loaded " << simpleResults->size() << " best result(s) from the database "
+                 << "(" << queryResults.value_or(std::vector<ktt::KernelResult>{}).size()
+                 << " via CUDA-filtered query)." << endl;
+        }
 
         /**
          * --- Database integration: run the best previously known configuration ---
          */
-        if (!simpleResults.empty())
+        if (simpleResults && !simpleResults->empty())
         {
-            const auto bestConfig = simpleResults[0].GetConfiguration();
+            const auto bestConfig = simpleResults->front().GetConfiguration();
             // With profiling on, each Run() is one profiling pass; the CUPTI session stays open until all passes
             // are done and would block profiling of any other configuration, so run the remaining passes too.
             ktt::KernelResult bestResult;

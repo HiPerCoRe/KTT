@@ -90,8 +90,18 @@ public:
         };
         const auto queryResults = db.GetBestResults(query);
 
-        cout << "Loaded " << simpleResults.size() << " best result(s) for this device "
-             << "(" << queryResults.size() << " across all devices with input '" << inputData << "')." << endl;
+        // std::nullopt: the server has no such kernel or tuning space (or the key cannot see it), so this tuning
+        // problem is new.
+        if (!simpleResults)
+        {
+            cout << "This tuning problem is not on the server yet." << endl;
+        }
+        else
+        {
+            cout << "Loaded " << simpleResults->size() << " best result(s) for this device "
+                 << "(" << queryResults.value_or(std::vector<ktt::KernelResult>{}).size()
+                 << " across all devices with input '" << inputData << "')." << endl;
+        }
 
         /**
          * --- Remote database: server-side query (remote only) ---
@@ -122,9 +132,9 @@ public:
         /**
          * --- Remote database: run the best previously known configuration ---
          */
-        if (!simpleResults.empty())
+        if (simpleResults && !simpleResults->empty())
         {
-            const auto bestConfig = simpleResults[0].GetConfiguration();
+            const auto bestConfig = simpleResults->front().GetConfiguration();
 
             // With profiling on, each Run() is one profiling pass; the CUPTI session stays open until all passes
             // are done and would block profiling of any other configuration, so run the remaining passes too.
