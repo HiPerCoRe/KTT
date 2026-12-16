@@ -52,9 +52,13 @@ struct ConstraintPointerComparator
         {
             return aNames < bNames;
         }
-        
-        // Distinct constraints can share the same parameter signature
-        return a->GetOrder() < b->GetOrder();
+        // Distinct constraints can share the same parameter signature (e.g., two
+        // separately-added shared-memory limits over the same parameter set). Without
+        // a pointer tiebreaker, std::set treats them as equivalent and silently drops
+        // all but one, so the dropped constraints never restrict the tuning space.
+        // Their order does not change the trees, because the parameters of each
+        // constraint are taken in the order of their names.
+        return a < b;
     }
 };
 
@@ -164,7 +168,10 @@ std::vector<KernelParameterGroup> KernelParameterGroup::GenerateSubgroups() cons
 std::vector<const KernelParameter*> KernelParameterGroup::GetParametersInEnumerationOrder() const
 {
     // Parameters which are part of constraints with low number of parameters are prioritized, so these constraints can be
-    // evaluated sooner during configurations enumeration.
+    // evaluated sooner during configurations enumeration. The parameters of each constraint are taken in the order of their
+    // names, not in the order in which the constraint lists them, so the levels of a configuration tree depend only on the
+    // parameter names. Constraints over the same parameters listed in another order, or added in another order, then give
+    // the same tree.
     std::vector<const KernelParameter*> result;
     auto sortedConstraints = m_Constraints;
 
@@ -172,7 +179,11 @@ std::vector<const KernelParameter*> KernelParameterGroup::GetParametersInEnumera
 
     for (const auto* constraint : sortedConstraints)
     {
-        for (const auto* parameter : constraint->GetParameters())
+        std::vector<const KernelParameter*> sortedParameters(constraint->GetParameters().cbegin(),
+            constraint->GetParameters().cend());
+        std::sort(sortedParameters.begin(), sortedParameters.end(), ParameterPointerComparator());
+
+        for (const auto* parameter : sortedParameters)
         {
             if (!ContainsElement(result, parameter))
             {

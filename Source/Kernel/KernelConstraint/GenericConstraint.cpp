@@ -4,8 +4,8 @@
 namespace ktt
 {
 
-GenericConstraint::GenericConstraint(const std::vector<const KernelParameter*>& parameters, GenericConstraintFunction function, const int order) :
-    KernelConstraint(parameters, order),
+GenericConstraint::GenericConstraint(const std::vector<const KernelParameter*>& parameters, GenericConstraintFunction function) :
+    KernelConstraint(parameters),
     m_GenericFunction(function)
 {
     if (m_GenericFunction == nullptr)

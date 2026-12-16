@@ -48,8 +48,7 @@ struct Space
             parameters.push_back(m_Parameters[index].get());
         }
 
-        m_Constraints.push_back(std::make_unique<ktt::BasicConstraint>(parameters, function,
-            static_cast<int>(m_Constraints.size())));
+        m_Constraints.push_back(std::make_unique<ktt::BasicConstraint>(parameters, function));
     }
 
     ktt::ConfigurationTree BuildTree() const
@@ -156,6 +155,40 @@ TEST_CASE("Space fingerprint tells different tuning spaces apart", "[SpaceFinger
         smaller.Constrain({0, 1}, FirstIsSmaller);
         REQUIRE(smaller.BuildTree().GetConfigurationsCount() == 1);
         REQUIRE(smaller.Fingerprint() != unconstrained);
+    }
+}
+
+TEST_CASE("Space fingerprint does not depend on how the constraints are written", "[SpaceFingerprint]")
+{
+    // The levels of a tree follow the parameter names, not the order in which a constraint lists its parameters or
+    // the order in which the constraints were added.
+    const auto firstIsLarger = [](const std::vector<uint64_t>& values) { return values[0] > values[1]; };
+    const auto bothSmall = [](const std::vector<uint64_t>& values) { return values[0] + values[1] < 5; };
+
+    SECTION("Parameters of a constraint listed in another order")
+    {
+        Space ab({{"A", Unsigned({1, 2})}, {"B", Unsigned({1, 2, 3})}});
+        ab.Constrain({0, 1}, FirstIsSmaller);
+
+        Space ba({{"A", Unsigned({1, 2})}, {"B", Unsigned({1, 2, 3})}});
+        ba.Constrain({1, 0}, firstIsLarger);
+
+        REQUIRE(ab.BuildTree().GetConfigurationsCount() == ba.BuildTree().GetConfigurationsCount());
+        REQUIRE(ab.Fingerprint() == ba.Fingerprint());
+    }
+
+    SECTION("Constraints over the same parameters added in another order")
+    {
+        Space first({{"A", Unsigned({1, 2})}, {"B", Unsigned({1, 2, 3})}});
+        first.Constrain({0, 1}, FirstIsSmaller);
+        first.Constrain({1, 0}, bothSmall);
+
+        Space second({{"A", Unsigned({1, 2})}, {"B", Unsigned({1, 2, 3})}});
+        second.Constrain({1, 0}, bothSmall);
+        second.Constrain({0, 1}, FirstIsSmaller);
+
+        REQUIRE(first.BuildTree().GetConfigurationsCount() == 2);
+        REQUIRE(first.Fingerprint() == second.Fingerprint());
     }
 }
 
