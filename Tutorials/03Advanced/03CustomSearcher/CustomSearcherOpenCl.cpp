@@ -29,6 +29,15 @@ class EvenFirst : public ktt::Searcher
     EvenFirst() : ktt::Searcher::Searcher() 
     {}
 
+    void OnSeed(const uint64_t) override 
+    {
+        // Here a custom searcher should set the seed for any internal RNG that it is using. 
+        // EvenFirst does not use any randomness so it is not actually needed.
+
+        // Searcher seeding is elaborated on in the SimulatedTuning tutorial, and documented in
+        // the Searcher::SetSeed method.
+    }
+
     void OnInitialize() override 
     {
         m_index = 0;
