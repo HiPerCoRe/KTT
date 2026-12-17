@@ -69,7 +69,7 @@ struct TuningInfo
 /** @struct SourceDefinition
  * One kernel definition's name and source code, as returned by Tuner::GetKernelSources. The kernel fingerprint
  * (TuningSpaceInfo::kernelFingerprint), which identifies the kernel in the database, is computed from the sources of its
- * definitions in order; the names are not part of it.
+ * definitions, whatever their order; the names are not part of it.
  */
 struct SourceDefinition
 {

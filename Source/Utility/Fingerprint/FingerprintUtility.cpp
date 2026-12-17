@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <numeric>
+#include <utility>
 
 #define XXH_INLINE_ALL
 #include <xxhash.h>
@@ -41,11 +42,27 @@ std::size_t FingerprintUtility::GetFingerprintOfParameters(const std::set<Kernel
 
 std::size_t FingerprintUtility::GetFingerprintOfDefinitions(const std::vector<const KernelDefinition *> &definitions)
 {
-    std::size_t base = 0;
+    std::vector<std::size_t> hashes;
+    hashes.reserve(definitions.size());
+
     for (const auto *definition : definitions)
     {
-        base = HashFunction(base, HashString(definition->GetSource()));
+        hashes.push_back(HashString(definition->GetSource()));
     }
+
+    return GetFingerprintOfSourceHashes(std::move(hashes));
+}
+
+std::size_t FingerprintUtility::GetFingerprintOfSourceHashes(std::vector<std::size_t> hashes)
+{
+    std::sort(hashes.begin(), hashes.end());
+    std::size_t base = 0;
+
+    for (const std::size_t hash : hashes)
+    {
+        base = HashFunction(base, hash);
+    }
+
     return base;
 }
 

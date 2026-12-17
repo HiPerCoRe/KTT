@@ -193,6 +193,22 @@ TEST_CASE("SaveSourceCode returns true for 201 and false for 200", "[Database][R
     REQUIRE(fixture.Requests().size() == 2);
 }
 
+TEST_CASE("SaveSourceCode accepts the definitions in another order", "[Database][Remote][SourceCode]")
+{
+    // The kernel fingerprint is computed from the sorted hashes of the sources, so both orders have it.
+    Fixture fixture;
+    fixture.http->EnqueueResponse(201, CodeResponse);
+    const auto db = fixture.MakeDatabase();
+
+    REQUIRE(db.SaveSourceCode(FingerprintAB, {{"b", SourceB}, {"a", SourceA}}));
+
+    const auto requests = fixture.Requests();
+    REQUIRE(requests.size() == 1);
+    REQUIRE(requests[0].url == CodeUrl(FingerprintAB));
+    REQUIRE(json::parse(requests[0].body) == json{{"definitions", json::array({
+        json{{"name", "b"}, {"source", SourceB}}, json{{"name", "a"}, {"source", SourceA}}})}});
+}
+
 TEST_CASE("SaveSourceCode sends the sources byte for byte", "[Database][Remote][SourceCode]")
 {
     Fixture fixture;
@@ -245,9 +261,15 @@ TEST_CASE("SaveSourceCode rejects definitions that do not have the fingerprint",
         REQUIRE(Contains(text, "222"));
     }
 
-    SECTION("the definitions in another order")
+    SECTION("a definition twice")
     {
-        REQUIRE_THROWS_AS(db.SaveSourceCode(FingerprintAB, {{"b", SourceB}, {"a", SourceA}}), ktt::KttException);
+        REQUIRE_THROWS_AS(db.SaveSourceCode(FingerprintAB, {{"a", SourceA}, {"b", SourceB}, {"b", SourceB}}),
+            ktt::KttException);
+    }
+
+    SECTION("a definition missing")
+    {
+        REQUIRE_THROWS_AS(db.SaveSourceCode(FingerprintAB, {{"a", SourceA}}), ktt::KttException);
     }
 
     SECTION("other line endings")

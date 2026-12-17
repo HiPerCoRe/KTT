@@ -1,6 +1,6 @@
 {
   "description": "Test vectors of KTT's kernel fingerprint (cpp-requirements.md R6.4, R8.3). Tests/Database/Utility/KernelFingerprintTests.cpp checks that KTT computes these values; the ktt-db backend (kernel_fingerprint.rs) computes the same, so it can read this file to check itself against KTT.",
-  "algorithm": "fingerprint = 0; for each definition source s, in the kernel's definition order: fingerprint = XXH3_64(le_u64(fingerprint) ++ le_u64(XXH3_64(utf8_bytes(s)))), with XXH3_64 seed 0 and le_u64 the 8-byte little-endian encoding. Definition names are not part of it. KTT: FingerprintUtility::GetFingerprintOfDefinitions.",
+  "algorithm": "hashes = the values XXH3_64(utf8_bytes(s)) of all definition sources s, sorted in ascending order; fingerprint = 0; for each hash h in that order: fingerprint = XXH3_64(le_u64(fingerprint) ++ le_u64(h)), with XXH3_64 seed 0 and le_u64 the 8-byte little-endian encoding. The order of the definitions therefore does not change the fingerprint, and a source that occurs twice is hashed in twice. Definition names are not part of it. KTT: FingerprintUtility::GetFingerprintOfDefinitions.",
   "fingerprint_format": "fingerprint is the unsigned 64-bit value in decimal, as the ktt-db API sends it; fingerprint_hex is the same value in hexadecimal.",
   "vectors": [
     {
@@ -24,8 +24,17 @@
         "__global__ void b(float* x) { x[0] = 2.0f; }\n",
         "__kernel void a(__global float* x) { x[0] = 1.0f; }\n"
       ],
-      "fingerprint": "12082361886535667025",
-      "fingerprint_hex": "0xa7ad2c1ee6ad4d51"
+      "fingerprint": "16551293918983522932",
+      "fingerprint_hex": "0xe5b2022076188a74"
+    },
+    {
+      "name": "twice_aa",
+      "sources": [
+        "__kernel void a(__global float* x) { x[0] = 1.0f; }\n",
+        "__kernel void a(__global float* x) { x[0] = 1.0f; }\n"
+      ],
+      "fingerprint": "6926304754136602819",
+      "fingerprint_hex": "0x601f2d7a0c6958c3"
     },
     {
       "name": "empty_one",

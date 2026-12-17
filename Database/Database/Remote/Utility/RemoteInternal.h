@@ -16,7 +16,8 @@ namespace ktt::db
 
 /** @fn size_t GetKernelFingerprint(const std::vector<SourceDefinition>& definitions)
  * The kernel fingerprint of the definitions, computed as FingerprintUtility::GetFingerprintOfDefinitions computes it
- * from a kernel's definitions: an order-sensitive XXH3 combination of the sources. The names are not part of it.
+ * from a kernel's definitions: an XXH3 combination of the sorted hashes of the sources, so the order of the
+ * definitions does not change it. The names are not part of it.
  */
 size_t GetKernelFingerprint(const std::vector<SourceDefinition> &definitions);
 

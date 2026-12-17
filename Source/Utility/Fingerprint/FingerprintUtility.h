@@ -18,6 +18,11 @@ public:
     static std::size_t GetFingerprintOfParameters(const std::set<KernelParameter> &params);
     static std::size_t GetFingerprintOfDefinitions(const std::vector<const KernelDefinition *> &definitions);
 
+    // The kernel fingerprint from the hashes of the sources of the definitions. The hashes are sorted and combined in
+    // that order, so the fingerprint does not depend on the order of the definitions. Every hash is kept: the same
+    // source twice gives another fingerprint than once.
+    static std::size_t GetFingerprintOfSourceHashes(std::vector<std::size_t> hashes);
+
     static std::size_t HashString(std::string_view value);
     static std::size_t HashFunction(std::size_t base, std::size_t value);
 

@@ -150,13 +150,14 @@ void CheckDefinitions(const std::string &operation, const std::vector<SourceDefi
 
 size_t GetKernelFingerprint(const std::vector<SourceDefinition> &definitions)
 {
-    // The loop of FingerprintUtility::GetFingerprintOfDefinitions, over the sources instead of KernelDefinitions.
-    size_t fingerprint = 0;
+    // As FingerprintUtility::GetFingerprintOfDefinitions, over the sources instead of KernelDefinitions.
+    std::vector<size_t> hashes;
+    hashes.reserve(definitions.size());
 
     for (const auto &definition : definitions)
-        fingerprint = FingerprintUtility::HashFunction(fingerprint, FingerprintUtility::HashString(definition.source));
+        hashes.push_back(FingerprintUtility::HashString(definition.source));
 
-    return fingerprint;
+    return FingerprintUtility::GetFingerprintOfSourceHashes(std::move(hashes));
 }
 
 bool RemoteDatabase::SaveSourceCode(const size_t kernelFingerprint, const std::vector<SourceDefinition> &definitions) const
@@ -164,13 +165,13 @@ bool RemoteDatabase::SaveSourceCode(const size_t kernelFingerprint, const std::v
     static const std::string Operation = "RemoteDatabase::SaveSourceCode";
     CheckDefinitions(Operation, definitions);
 
-    // A mismatch is a bug in the caller (other or reordered definitions, or changed text), and the server would reject
-    // the code anyway.
+    // A mismatch is a bug in the caller (other definitions or changed text), and the server would reject the code
+    // anyway.
     if (const size_t fingerprint = GetKernelFingerprint(definitions); fingerprint != kernelFingerprint)
     {
         throw KttException(Operation + ": the sources have the kernel fingerprint " + wire::FingerprintToString(fingerprint)
-            + ", not " + wire::FingerprintToString(kernelFingerprint) + "; pass the kernel's definitions unchanged and in their "
-            "order (Tuner::GetKernelSources)");
+            + ", not " + wire::FingerprintToString(kernelFingerprint) + "; pass the kernel's definitions unchanged "
+            "(Tuner::GetKernelSources)");
     }
 
     long status = 0;

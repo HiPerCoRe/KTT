@@ -32,7 +32,7 @@ nlohmann::json LoadVectors()
     return nlohmann::json::parse(file);
 }
 
-// The fingerprint as KTT computes it for a kernel: from KernelDefinitions, in the given order.
+// The fingerprint as KTT computes it for a kernel: from KernelDefinitions, given in this order.
 size_t FingerprintOfSources(const std::vector<std::string> &sources)
 {
     std::vector<std::unique_ptr<ktt::KernelDefinition>> definitions;
@@ -53,7 +53,7 @@ size_t FingerprintOfSources(const std::vector<std::string> &sources)
 TEST_CASE("The kernel fingerprint test vectors match KTT's fingerprint", "[Database][KernelFingerprint]")
 {
     const nlohmann::json vectors = LoadVectors();
-    REQUIRE(vectors.at("vectors").size() == 8);
+    REQUIRE(vectors.at("vectors").size() == 9);
 
     for (const auto &vector : vectors.at("vectors"))
     {
@@ -75,7 +75,8 @@ TEST_CASE("The kernel fingerprint test vectors have the expected values", "[Data
 
     REQUIRE(FingerprintOfSources({a}) == 0xe154e05befe2eef1);
     REQUIRE(FingerprintOfSources({a, b}) == 0xe5b2022076188a74);
-    REQUIRE(FingerprintOfSources({b, a}) == 0xa7ad2c1ee6ad4d51);
+    REQUIRE(FingerprintOfSources({b, a}) == 0xe5b2022076188a74);
+    REQUIRE(FingerprintOfSources({a, a}) == 0x601f2d7a0c6958c3);
     REQUIRE(FingerprintOfSources({""}) == 0x854121d5f7000a9d);
     REQUIRE(FingerprintOfSources({}) == 0);
     REQUIRE(FingerprintOfSources({"// \xc4\x8d" "esk\xc3\xbd text \xe2\x82\xac \xf0\x9f\x9a\x80\nint x;\n"})
@@ -83,7 +84,8 @@ TEST_CASE("The kernel fingerprint test vectors have the expected values", "[Data
     REQUIRE(FingerprintOfSources({"int a;\r\nint b;  \r\n"}) == 0x367a76f5e0425a6f);
     REQUIRE(FingerprintOfSources({"int a;\nint b;  \n"}) == 0x115de8318401b9e4);
 
-    // The order and the line endings matter.
-    REQUIRE(FingerprintOfSources({a, b}) != FingerprintOfSources({b, a}));
+    // The order of the definitions does not matter; a repeated source and the line endings do.
+    REQUIRE(FingerprintOfSources({a, b}) == FingerprintOfSources({b, a}));
+    REQUIRE(FingerprintOfSources({a, a}) != FingerprintOfSources({a}));
     REQUIRE(FingerprintOfSources({"int a;\r\nint b;  \r\n"}) != FingerprintOfSources({"int a;\nint b;  \n"}));
 }

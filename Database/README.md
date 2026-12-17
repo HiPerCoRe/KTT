@@ -311,8 +311,9 @@ db.SaveSourceCode(tuningInfo.spaceInfo.kernelFingerprint, tuner.GetKernelSources
   never changes it. `SaveSourceCode` returns `true` when it stored the code and `false` when the server already had
   it (also when only the names differ). A run of the kernel must be saved first; otherwise the server answers `404`
   and `SaveSourceCode` throws.
-- **The code must match the fingerprint.** Pass the kernel's definitions unchanged and in their order. The client
-  recomputes the kernel fingerprint and throws before sending anything if it differs; the server checks it again.
+- **The code must match the fingerprint.** Pass the kernel's definitions unchanged; their order does not change
+  the kernel fingerprint, and the server shows them in the order sent. The client recomputes the kernel fingerprint
+  and throws before sending anything if it differs; the server checks it again.
   The sources are sent byte for byte (line endings and whitespace included); the names are informational.
 - **Limits**, checked before the request: 1 to 32 definitions, each source at most 1 MiB and all of them at most
   4 MiB, each name at most 1 KiB (UTF-8 bytes), valid UTF-8 without the character U+0000, and a request body of at
