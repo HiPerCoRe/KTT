@@ -94,7 +94,8 @@ int main(int argc, char** argv)
     tuner.SetSearcher(kernel, std::make_unique<ktt::RandomSearcher>());
     // Another choice is the Markov chain Monte Carlo searcher (McmcSearcher).
     // tuner.SetSearcher(kernel, std::make_unique<ktt::McmcSearcher>());
-    // One can also use the profile-based searcher, which is more complicated to set up. See the corresponding tutorial in the Adv category.
+    // One can also use the profile-based searcher, which is more complicated to set up.
+    // A tutorial for profile-based searcher is currently being developed.
 
     const std::vector<ktt::KernelResult> results = tuner.Tune(kernel);
 
