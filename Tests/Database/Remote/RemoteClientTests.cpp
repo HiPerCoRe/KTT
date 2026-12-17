@@ -2,6 +2,11 @@
 
 #if defined(KTT_REMOTE_DATABASE)
 
+// RemoteClient, the layer under RemoteDatabase that sends every request to the ktt-db server, against a scripted fake
+// HttpClient (FakeHttpClient.h). The tests check the URL and headers it builds, the checks of the base URL and the API
+// key, which failures it retries and how long it waits between the attempts, and that it is safe to share between
+// threads.
+
 #include <chrono>
 #include <functional>
 #include <memory>
@@ -27,6 +32,8 @@ namespace
 const std::string ApiKey = "kttak-secret-test-key";
 const std::string BaseUrl = "https://ktt.example.org";
 
+// A FakeHttpClient and a RemoteClient that sends through it. The client's waits between retries are recorded in
+// `sleeps` instead of being slept, so the backoff can be checked and the tests stay fast.
 struct ClientFixture
 {
     std::shared_ptr<FakeHttpClient> http = std::make_shared<FakeHttpClient>();
@@ -39,6 +46,7 @@ struct ClientFixture
     }
 };
 
+// The message of the KttException the action throws; the test fails when it throws none.
 std::string ExceptionText(const std::function<void()> &action)
 {
     try
@@ -54,6 +62,7 @@ std::string ExceptionText(const std::function<void()> &action)
     return {};
 }
 
+// Whether the text is a version 4 (random) UUID in lowercase canonical form.
 bool IsUuidV4(const std::string &text)
 {
     static const std::regex pattern("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$");

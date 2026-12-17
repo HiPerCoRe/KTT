@@ -2,6 +2,9 @@
 
 #if defined(KTT_DATABASE)
 
+// The basic use of Statement: one prepared INSERT reused for two rows (Reset between them), then a SELECT stepped
+// through row by row. Runs against the in-memory connection of StatementTestHelpers.h.
+
 #include <Database/Local/Utility/Statement.h>
 
 #include "StatementTestHelpers.h"

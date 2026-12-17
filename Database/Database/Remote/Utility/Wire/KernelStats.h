@@ -11,8 +11,8 @@ namespace ktt::db::wire
 {
 
 /** @struct KernelStatsResponse
- * The response of GET /kernel/{kernel_fingerprint}/stats (KernelStatsResponse in ktt_db.json). The names are the ones
- * in the API key's realm (the first realm in sorted order when the key sees several).
+ * The response of GET /kernel/{kernel_fingerprint}/stats. The names are the ones in the API key's realm (the first
+ * realm in sorted order when the key sees several).
  */
 struct KernelStatsResponse
 {

@@ -11,6 +11,8 @@ namespace ktt::db::wire
 namespace
 {
 
+// The value of a tuning parameter: numbers and booleans keep their type, so they are sent as JSON numbers and
+// booleans; strings and compiler parameters are sent as their text.
 ParameterValue ParameterValueFrom(const ParameterPair &pair)
 {
     switch (pair.GetValueType())
@@ -27,6 +29,7 @@ ParameterValue ParameterValueFrom(const ParameterPair &pair)
     }
 }
 
+// A thread size as {"x": ..., "y": ..., "z": ...}.
 json DimensionVectorToJson(const DimensionVector &vector)
 {
     return json{{"x", vector.GetSizeX()}, {"y", vector.GetSizeY()}, {"z", vector.GetSizeZ()}};
@@ -47,6 +50,7 @@ ResultIn ResultIn::From(const KernelResult &result, const OutputFormat format)
         wireResult.sizes.push_back(
             {computation.GetKernelFunction(), computation.GetGlobalSize(), computation.GetLocalSize()});
 
+    // The payload is serialized without indentation and embedded as a JSON object, not as a string.
     wireResult.result = json::parse(ResultSerialization::SerializeResult(result, format, 0));
     return wireResult;
 }

@@ -68,6 +68,7 @@ public:
 
 private:
     std::unique_lock<std::recursive_mutex> m_Lock; // declared first: taken before the previous unit is read
+    /// The unit active before the guard switched it; restored by the destructor.
     TimeUnit m_PreviousUnit;
 };
 

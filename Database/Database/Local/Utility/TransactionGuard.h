@@ -33,7 +33,9 @@ public:
     void Commit();
 
 private:
+    /// Connection the transaction runs on; not owned and must outlive the guard.
     sqlite3* Connection;
+    /// Set by a successful Commit, after which the destructor does nothing.
     bool Committed = false;
 };
 

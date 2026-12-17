@@ -1,7 +1,8 @@
 #include <catch.hpp>
 
-// These tests drive the real libcurl client against a one-shot HTTP server inside the test process, bound to
-// 127.0.0.1. Nothing leaves the machine. POSIX sockets only, hence not on MSVC.
+// CurlHttpClient, the HttpClient that RemoteDatabase uses in production. These tests drive the real libcurl client
+// against a one-shot HTTP server inside the test process, bound to 127.0.0.1. Nothing leaves the machine. POSIX
+// sockets only, hence not on MSVC.
 #if defined(KTT_REMOTE_DATABASE) && !defined(_MSC_VER)
 
 #include <algorithm>
@@ -33,6 +34,7 @@ using ktt::db::test::ScopedEnvironmentVariable;
 namespace
 {
 
+// The text in lowercase. HTTP header names are case-insensitive, so the tests search the raw request in lowercase.
 std::string ToLower(std::string text)
 {
     std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return std::tolower(c); });
@@ -78,6 +80,7 @@ public:
         close(m_Listener);
     }
 
+    // The base URL the client under test sends to.
     std::string Url() const
     {
         return "http://127.0.0.1:" + std::to_string(m_Port);
@@ -99,6 +102,7 @@ private:
     std::string m_Request;
     std::thread m_Thread;
 
+    // Waits at most five seconds for the socket to have data or a connection to accept.
     static bool WaitReadable(const int socket)
     {
         pollfd descriptor{socket, POLLIN, 0};
@@ -128,6 +132,7 @@ private:
             m_Request.append(buffer, static_cast<size_t>(received));
             const size_t headerEnd = m_Request.find("\r\n\r\n");
 
+            // Once the headers are in, Content-Length tells how much body is still to come.
             if (expectedSize == std::string::npos && headerEnd != std::string::npos)
             {
                 const std::string headers = ToLower(m_Request.substr(0, headerEnd));
@@ -153,6 +158,7 @@ private:
     }
 };
 
+// A complete HTTP/1.1 response with a JSON body; `extraHeaders` are whole header lines, each ending with "\r\n".
 std::string MakeResponse(const std::string &statusLine, const std::string &body, const std::string &extraHeaders = "")
 {
     return "HTTP/1.1 " + statusLine + "\r\nContent-Type: application/json\r\nContent-Length: "

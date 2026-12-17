@@ -2,6 +2,9 @@
 
 #if defined(KTT_DATABASE)
 
+// The order and the limit of the best results that the local Database returns (SimpleGetBestResults and
+// GetBestResults). The database lives in an in-memory SQLite connection.
+
 #include <Database/Local/Database.h>
 
 #include "../DatabaseTestHelpers.h"
@@ -51,6 +54,7 @@ ktt::KernelResult MakeResultWithExtraDuration(const uint64_t blockSize, const kt
     return result;
 }
 
+// A query for the given tuning space without a device or input-data filter, returning at most `limit` results.
 ktt::db::GetBestResultsQuery MakeQuery(const ktt::db::TuningInfo &tuningInfo, const uint32_t limit)
 {
     return {tuningInfo.spaceInfo, std::nullopt, std::nullopt, limit};

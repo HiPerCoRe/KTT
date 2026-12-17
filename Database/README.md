@@ -1,6 +1,6 @@
 # Database usage
 
-This module provides a lightweight SQLite-backed store for tuning results. Typical usage is guarded by the KTT_DATABASE define.
+This module stores tuning results and loads them back. It has two databases with one interface: the local `Database`, an SQLite file, and `RemoteDatabase`, a client of a ktt-db server. Each is enabled by its own build option and guarded by its own define (`KTT_DATABASE`, `KTT_REMOTE_DATABASE`).
 
 For hands-on, code-level usage see [Example.md](Example.md), which walks through the end-to-end example in [/Examples/Database/CoulombSum3dLocal/CoulombSum3dLocal.cpp](../Examples/Database/CoulombSum3dLocal/CoulombSum3dLocal.cpp). The same example against a ktt-db server is [/Examples/Database/CoulombSum3dRemote/CoulombSum3dRemote.cpp](../Examples/Database/CoulombSum3dRemote/CoulombSum3dRemote.cpp). The schema behind these operations is documented in [ERD.md](ERD.md). To run the remote example against the FI MUNI server step by step, see [RemoteQuickStart.md](RemoteQuickStart.md).
 
@@ -22,7 +22,8 @@ to the FI MUNI server, `https://supercuda.fi.muni.cz:8443` (reachable only on th
 
 ## Source layout
 
-Headers are included relative to this folder, e.g. `#include <Database/Local/Database.h>`.
+The sources are in the inner `Database/` folder, next to these documents, so headers are included as
+`#include <Database/Local/Database.h>`.
 
 ```
 Database/
@@ -59,7 +60,10 @@ another.
 
 ## Load results and stats
 
-Open a `Database` (default location `~/.local/share/ktt/ktt.db` on Linux, or `$XDG_DATA_HOME/ktt/ktt.db` when set; `%LOCALAPPDATA%\ktt\ktt.db` on Windows) and use `GetDatabaseTuningInfo` to key queries against a tuning problem:
+Open a `Database` and use `Tuner::GetDatabaseTuningInfo` to key queries against a tuning problem. The default
+location is `~/.local/share/ktt/ktt.db` on Linux (`$XDG_DATA_HOME/ktt/ktt.db` when that variable is set) and
+`%LOCALAPPDATA%\ktt\ktt.db` on Windows. For another location, construct `Database` with a filesystem path. An
+already-open `sqlite3` connection can also be adopted; it stays open, and the caller closes it.
 
 - `SimpleGetBestResults` returns the fastest stored results for that tuning problem on a matching device (see below).
 - `GetBestResults` takes a `GetBestResultsQuery` with optional device and input-data predicates for fine-grained filtering.
@@ -161,8 +165,8 @@ exist are skipped — the operation is idempotent and safe to repeat. Each newly
 (with its benchmark), tuning space, input, device and results. The kernel and space names and the benchmark are
 applied only when the kernel or space is new in the current database. The input is found or created by its value
 under the benchmark of the kernel in the current database, and its description is copied only when the input is
-created. and the copy runs inside a single transaction (a failure leaves the current database
-unchanged). Syncing a database from itself (the same connection, or the same file through any path) throws.
+created. The copy runs inside a single transaction, so a failure leaves the current database
+unchanged. `SyncFrom` returns the number of runs it added. Syncing a database from itself (the same connection, or the same file through any path) throws.
 
 ```cpp
 db.SyncFrom(ktt::db::Database(otherDatabasePath));
@@ -170,17 +174,15 @@ db.SyncFrom(ktt::db::Database(otherDatabasePath));
 
 ## Output format and JSON indentation
 
-Database stores tuning results as text in the database. The serialization format and, for JSON, its
+`Database` stores each tuning result as text. The serialization format and, for JSON, its
 indentation are controlled per call through the `SaveOptions` argument to `SaveResults` (not the
 constructor). Indentation is useful for SQL reader apps (e.g., DBeaver) that display JSON text more
 clearly. `SaveOptions` defaults to JSON with an indent of 2; XML is also supported (indentation is ignored for XML).
 
-If you need a custom database path, construct `Database` with a filesystem path; an already-open `sqlite3` connection can also be adopted.
-
 ## Remote database
 
 `ktt::db::RemoteDatabase` (`Database/Remote/RemoteDatabase.h`) stores and reads tuning results on a ktt-db server
-instead of a local file. Build KTT with `--remote-database` (see below) and include the header yourself; `Ktt.h` only
+instead of a local file. Build KTT with `--remote-database` (see [Building with libcurl](#building-with-libcurl)) and include the header yourself; `Ktt.h` only
 includes the local `Database`.
 
 ```cpp
@@ -216,10 +218,10 @@ local `Database`, with these differences:
 
 | Topic | Local `Database` | `RemoteDatabase` |
 | --- | --- | --- |
-| Errors | `KttException` | `KttException` for every failure: network errors, error statuses (with the server's message and the HTTP status) and malformed responses. An unknown kernel or space is not an error: the reads return no results, and `GetStatsForKernel` returns `std::nullopt`. |
+| Errors | `KttException`, with two exceptions: the constructors throw `std::runtime_error` when the file cannot be opened or was written with an older schema, and a stored JSON result that cannot be parsed throws the exception of `nlohmann::json`. | `KttException` for every failure: network errors, error statuses (with the server's message and the HTTP status) and malformed responses. An unknown kernel or space is not an error: the server answers `404` with the code `kernel_not_found` or `space_not_found`, and the reads and `GetStatsForKernel` return `std::nullopt`. |
 | Output format | JSON, JSON T4 or XML | JSON and JSON T4. A result saved with `OutputFormat::XML` is stored as JSON (a warning is logged once). |
 | JSON indentation | `SaveOptions::indent` is applied | Ignored: the server stores the result as a JSON value. |
-| `limit` | Any value | At most 1000 for `SimpleGetBestResults` and `GetBestResults`; a larger limit throws without a request. A limit of 0 returns an empty list without a request. An unknown kernel or space returns `std::nullopt`: the server answers `404` with the code `kernel_not_found` or `space_not_found`. |
+| `limit` | Any value | At most 1000 for `SimpleGetBestResults` and `GetBestResults`; a larger limit throws without a request. A limit of 0 returns an empty list without a request. |
 | Which data is read | The whole file | Only what is linked to the realms of the API key. `GetStatsForKernel` counts only those runs, results, devices and spaces (a space counts when it has a visible run). |
 | `KernelStats` names | The stored kernel and benchmark names | The `kernel_name` (may be `null`, read as `std::nullopt`) and `benchmark_name` the server returns. |
 | Names | Stored when the kernel or space is created | Sent with every save (`kernel_name`, `benchmark_name`, `space_name`). The server stores them when the kernel or space is created; an empty benchmark name is rejected by the client before a save is sent. A lookup sends `benchmark_name` as `null` when it is empty. |
@@ -235,7 +237,7 @@ The durations of a loaded result are read in the time unit the run was saved wit
 ### Result query (remote only)
 
 `QueryResults` searches every result the API key can see, across kernels, spaces and runs, with the same filter
-language as the web app's query page (`query.md` in the ktt-db docs). It returns one page of results, each with its
+language as the query page of the ktt-db web app. It returns one page of results, each with its
 run id, input value, device, kernel fingerprint and (unless `includeResult` is `false`) the stored result.
 
 ```cpp

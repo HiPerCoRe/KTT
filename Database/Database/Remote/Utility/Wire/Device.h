@@ -11,10 +11,12 @@ namespace ktt::db::wire
 {
 
 /** @struct DeviceInfo
- * The device of a run (DeviceInfo in ktt_db.json). Sent in a TuningInfo, read from a run and from a result query.
+ * The device of a run. Sent in a TuningInfo, read from a run and from a result query.
  */
 struct DeviceInfo
 {
+    // The fields mirror the snake_case JSON keys. An unset std::optional is sent as null; a null or missing key is
+    // read as unset.
     std::string name;
     std::string vendor;
     std::string type;

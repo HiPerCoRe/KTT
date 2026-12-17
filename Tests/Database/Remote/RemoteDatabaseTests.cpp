@@ -2,6 +2,9 @@
 
 #if defined(KTT_REMOTE_DATABASE)
 
+// The public surface of RemoteDatabase: it is an IDatabase that cannot be copied, its options have the documented
+// defaults, constructing it sends no request, it uses the host fixed at build time, and it rejects invalid arguments.
+
 #include <memory>
 #include <string>
 #include <type_traits>
@@ -25,7 +28,7 @@ static_assert(!std::is_copy_assignable_v<RemoteDatabase>);
 namespace
 {
 
-// A function that takes "a database" accepts both implementations (R2).
+// A function that takes "a database" accepts both implementations, the local and the remote one.
 bool AcceptsDatabase(const ktt::db::IDatabase &)
 {
     return true;

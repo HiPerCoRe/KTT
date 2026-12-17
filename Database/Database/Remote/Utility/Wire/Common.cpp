@@ -49,6 +49,7 @@ std::string ComputeApiToString(const ComputeApi api)
         return "cpp";
     }
 
+    // Reached only for a value outside the enum.
     throw KttException("unknown compute API value " + std::to_string(static_cast<int>(api)));
 }
 
@@ -63,7 +64,7 @@ ComputeApi ComputeApiFromString(const std::string &name)
     throw KttException("unknown compute API '" + name + "' in the response");
 }
 
-// The server stores no XML, so a client configured for XML sends JSON (cpp-requirements.md R4.1.3).
+// The server stores no XML, so a client configured for XML sends JSON.
 OutputFormat GetWireFormat(const OutputFormat format)
 {
     if (format != OutputFormat::XML)
@@ -116,6 +117,8 @@ json ConfigurationToJson(const Configuration &configuration)
     return result;
 }
 
+// One configuration value: a boolean, an unsigned or signed integer, a floating-point number or a string, checked in
+// that order. Throws KttException, naming the parameter, for any other JSON type.
 static ParameterValue ParameterValueFromJson(const std::string &name, const json &value)
 {
     if (value.is_boolean())

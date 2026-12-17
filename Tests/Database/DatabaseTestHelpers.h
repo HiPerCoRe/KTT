@@ -49,7 +49,8 @@ inline ktt::db::TuningInfo MakeTuningInfo()
 
 // Builds a successful KernelResult carrying a single computation result of the given kernel duration.
 // Only results with status Ok are persisted, and the stored duration is the sum of the computation
-// result durations (here just one), which is what SimpleGetBestResults orders by.
+// result durations (here just one), which is what SimpleGetBestResults orders by. The configuration has a
+// single parameter, block_size, so a test can tell the loaded results apart by its value.
 inline ktt::KernelResult MakeResult(const std::string& kernelName, const uint64_t blockSize, const ktt::Nanoseconds duration)
 {
     const ktt::KernelConfiguration configuration({ktt::ParameterPair("block_size", static_cast<uint64_t>(blockSize))});

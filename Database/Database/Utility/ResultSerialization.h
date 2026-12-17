@@ -19,7 +19,8 @@ public:
      * Serializes a single kernel result into the textual representation of the given output format.
      * @param result Kernel result to serialize.
      * @param format Output format to serialize into.
-     * @param indent Indentation level applied to JSON output (ignored for XML).
+     * @param indent Indentation passed to nlohmann::json::dump for JSON and JSON_T4 output (-1 for compact output);
+     * ignored for XML.
      * @return Serialized result.
      */
     static std::string SerializeResult(const KernelResult& result, ktt::OutputFormat format, int indent);

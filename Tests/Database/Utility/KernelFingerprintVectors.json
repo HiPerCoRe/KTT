@@ -1,5 +1,5 @@
 {
-  "description": "Test vectors of KTT's kernel fingerprint (cpp-requirements.md R6.4, R8.3). Tests/Database/Utility/KernelFingerprintTests.cpp checks that KTT computes these values; the ktt-db backend (kernel_fingerprint.rs) computes the same, so it can read this file to check itself against KTT.",
+  "description": "Test vectors of KTT's kernel fingerprint. Tests/Database/Utility/KernelFingerprintTests.cpp checks that KTT computes these values; the ktt-db backend (kernel_fingerprint.rs) computes the same, so it can read this file to check itself against KTT.",
   "algorithm": "hashes = the values XXH3_64(utf8_bytes(s)) of all definition sources s, sorted in ascending order; fingerprint = 0; for each hash h in that order: fingerprint = XXH3_64(le_u64(fingerprint) ++ le_u64(h)), with XXH3_64 seed 0 and le_u64 the 8-byte little-endian encoding. The order of the definitions therefore does not change the fingerprint, and a source that occurs twice is hashed in twice. Definition names are not part of it. KTT: FingerprintUtility::GetFingerprintOfDefinitions.",
   "fingerprint_format": "fingerprint is the unsigned 64-bit value in decimal, as the ktt-db API sends it; fingerprint_hex is the same value in hexadecimal.",
   "vectors": [

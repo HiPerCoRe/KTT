@@ -6,8 +6,12 @@
 
 namespace ktt::db
 {
+/// A UUID as its 16 bytes in RFC 9562 order; stored in SQLite as a 16-byte BLOB (tuning_run.guid).
 using uuid = std::array<uint8_t, 16>;
 
+/** @class UuidGenerator
+ * Static helpers that generate, format and parse the UUIDs that identify tuning runs across databases.
+ */
 class UuidGenerator
 {
 public:

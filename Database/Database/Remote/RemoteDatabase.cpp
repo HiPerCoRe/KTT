@@ -47,10 +47,14 @@ constexpr size_t RunPageSize = 500;
 // A result read from the server, with the kernel duration in nanoseconds the server orders by.
 struct RankedResult
 {
+    // The merge key of GetBestResults.
     int64_t duration;
+    // The result read in the format and time unit of its run.
     KernelResult result;
 };
 
+// Reads every result of a response in the server's order and keeps its duration, so that GetBestResults can merge
+// the pages. Throws when a payload cannot be read.
 std::vector<RankedResult> ToRankedResults(const wire::ResultList &list)
 {
     std::vector<RankedResult> results;
@@ -62,6 +66,7 @@ std::vector<RankedResult> ToRankedResults(const wire::ResultList &list)
     return results;
 }
 
+// Reads every result of a response in the server's order. Throws when a payload cannot be read.
 std::vector<KernelResult> ToKernelResults(const wire::ResultList &list)
 {
     std::vector<KernelResult> results;
@@ -83,6 +88,7 @@ void LogMissingTuningProblem(const std::string &operation, const std::string &no
         Logger::LogInfo(operation + ": no results found for this kernel and parameter combination");
 }
 
+// Rejects a result limit above the server's maximum (MaxResultLimit) with a KttException, before any request is sent.
 void CheckLimit(const std::string &operation, const uint32_t limit)
 {
     if (limit > MaxResultLimit)
@@ -94,6 +100,8 @@ void CheckLimit(const std::string &operation, const uint32_t limit)
 
 } // namespace
 
+// The constructors delegate to the last one: a missing API key is read from the key file, and a missing HTTP client is
+// a CurlHttpClient configured with the options.
 RemoteDatabase::RemoteDatabase(RemoteDatabaseOptions options) :
     RemoteDatabase(ReadApiKeyFile(GetDefaultApiKeyPath()), std::move(options))
 {}

@@ -2,7 +2,9 @@
 
 #if defined(KTT_REMOTE_DATABASE)
 
-// R7 / R8.1: RemoteDatabase::QueryResults (POST /result/query) against a scripted fake HttpClient.
+// RemoteDatabase::QueryResults (POST /result/query) against a scripted fake HttpClient (FakeHttpClient.h): the request
+// body built from the query options, the client-side checks of top and skip, the reading of the returned items with
+// their result payloads, retries, and the mapping of error and malformed responses to exceptions.
 
 #include <algorithm>
 #include <cctype>
@@ -43,6 +45,7 @@ const std::string ApiKey = "kttak-query-test-key";
 const std::string BaseUrl = RemoteDatabase::GetHost();
 const std::string QueryUrl = BaseUrl + "/ktt-db/app/result/query";
 
+// A FakeHttpClient and a RemoteDatabase that sends through it.
 struct QueryFixture
 {
     std::shared_ptr<FakeHttpClient> http = std::make_shared<FakeHttpClient>();
@@ -56,6 +59,7 @@ struct QueryFixture
     }
 };
 
+// The message of the KttException the function throws; the test fails when it throws none.
 std::string QueryExceptionText(const std::function<void()> &function)
 {
     try
@@ -71,6 +75,7 @@ std::string QueryExceptionText(const std::function<void()> &function)
     return {};
 }
 
+// A CPU and a CUDA GPU as the device group of a query item.
 json CpuDevice()
 {
     return json{{"id", 3}, {"name", "Test CPU"}, {"vendor", "Test Vendor"}, {"type", "CPU"}, {"compute_api", "cpp"},
@@ -116,17 +121,21 @@ json QueryItem(const ktt::KernelResult &result, const ktt::OutputFormat format, 
     return item;
 }
 
+// A query item of one result on the CPU, without input data, with or without its payload.
 json DefaultItem(const bool withResult = true)
 {
     return QueryItem(MakeResult("kernel", 64, 3 * Millisecond), ktt::OutputFormat::JSON, ktt::TimeUnit::Milliseconds,
         UuidGenerator::ToString(UuidGenerator::GenerateUuidV7()), nullptr, CpuDevice(), "222", withResult);
 }
 
+// The body of a query response with the given items.
 std::string Page(const std::vector<json> &items)
 {
     return json{{"items", items}}.dump();
 }
 
+// The method, URL and headers every query request has: the API key, a random (version 4) correlation id and the JSON
+// content type.
 void RequireQueryRequest(const RecordedRequest &request)
 {
     REQUIRE(request.method == "POST");

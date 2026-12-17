@@ -30,8 +30,8 @@ public:
     /** @fn static std::optional<Space> GetSpace(sqlite3* connection, Space space)
      * Retrieves a space from the database by its fingerprints and kernel.
      * @param connection SQLite database connection.
-     * @param space Space information to search for (id field is ignored).
-     * @return Optional Space with populated id field, or std::nullopt if not found.
+     * @param space Space to search for: only kernelId and the two fingerprints are used, id and name are ignored.
+     * @return The stored space with its id and stored name, or std::nullopt if not found.
      * @throw KttException If query fails.
      */
     static std::optional<Space> GetSpace(sqlite3* connection, Space space);

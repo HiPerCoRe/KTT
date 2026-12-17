@@ -1,7 +1,8 @@
 #include <catch.hpp>
 
-// R8.3: KTT's kernel fingerprint of the test vectors in KernelFingerprintVectors.json (R6.4), the values the ktt-db
-// backend computes as well. Not remote-specific: the fingerprint is KTT's, so this runs in every build.
+// KTT's kernel fingerprint of the test vectors in KernelFingerprintVectors.json, the values the ktt-db backend computes
+// as well (it can read the same file to check itself against KTT). Not remote-specific: the fingerprint is KTT's, so
+// this runs in every build.
 
 #include <cstddef>
 #include <fstream>
@@ -17,6 +18,8 @@
 namespace
 {
 
+// The test vector file is opened relative to the working directory of the test binary, which differs between the
+// Visual Studio build and the other builds; KernelManagerTests.cpp finds its kernel files the same way.
 #if defined(_MSC_VER)
 const std::string VectorsPrefix = "";
 #else
@@ -25,6 +28,8 @@ const std::string VectorsPrefix = "../";
 
 const std::string VectorsFile = VectorsPrefix + "../Tests/Database/Utility/KernelFingerprintVectors.json";
 
+// Reads KernelFingerprintVectors.json. Each entry of its "vectors" array has a name, a list of kernel sources and the
+// expected fingerprint, in decimal ("fingerprint") and in hexadecimal ("fingerprint_hex").
 nlohmann::json LoadVectors()
 {
     std::ifstream file(VectorsFile);

@@ -67,6 +67,7 @@ systems are Linux and Windows.
     - Command line build tool [Premake 5](https://premake.github.io/download)
     - (Optional) Python 3 with NumPy for Python bindings support
     - (Optional) NVIDIA CUPTI, or AMD GPU Performance API for profiling and profile-based searcher
+    - (Optional) libcurl development files for the remote tuning results database (SQLite, used by the local database, is bundled)
     
 * Build under Linux (inside KTT root folder):
     - ensure that path to vendor SDK is correctly set in the environment variables
@@ -95,6 +96,9 @@ systems are Linux and Windows.
     - `--tests` Enables compilation of unit tests.
     - `--no-cuda` Disables the inclusion of CUDA API during compilation. Only affects Nvidia platform.
     - `--no-opencl` Disables the inclusion of OpenCL API during compilation.
+    - `--database` Enables compilation of the local tuning results database, stored in an SQLite file. Can be combined with `--remote-database`.
+    - `--remote-database` Enables compilation of the remote tuning results database, a client of a ktt-db server. Requires libcurl. Can be combined with `--database`.
+    - `--remote-database-host=URL` Specifies the server used by the remote database. The server is fixed at build time, the default is `https://supercuda.fi.muni.cz:8443`.
 
 * KTT rely on external dynamic (shared) libraries to work correctly. There are
   multiple ways to provide access to these libraries, e.g., copying a given library inside the application folder or adding the containing 
@@ -110,6 +114,7 @@ systems are Linux and Windows.
     - `GPUPerfAPICL` bundled with KTT distribution (AMD OpenCL profiling only)
     - `vulkan` distributed with specific device drivers (Vulkan only)
     - `shaderc_shared` bundled with Vulkan SDK (Vulkan only)
+    - `curl` installed in the system (remote database only)
 
 Using KTT in user's applications
 --------------------------------
@@ -130,6 +135,19 @@ development headers and library must be provided under environment variables `PY
 build is finished, in addition to the regular C++ module, a Python module will be created (named `pyktt.pyd` under Windows, `pyktt.so`
 under Linux). This module can be imported into Python programs in the same way as regular modules. Note that Python must have access to
 all modules which depend on the KTT module (e.g., various profiling libraries), otherwise the loading will fail.
+
+Tuning results database
+-----------------------
+KTT can store tuning results in a database and load them back, for example to find the best known configuration of
+a kernel on a given device. Two databases with the same interface are available, each enabled by its own build option:
+
+* The local database (`--database`) keeps the results in an SQLite file. SQLite is bundled with KTT, no other library
+is needed.
+* The remote database (`--remote-database`) sends the results to a ktt-db server, where they can be shared and browsed
+in a web application. It requires libcurl. The server is chosen during the build with `--remote-database-host=URL`.
+
+Both options can be used in one build. The usage, the examples and the libcurl setup are described in
+[Database/README.md](Database/README.md).
 
 Related projects
 ----------------

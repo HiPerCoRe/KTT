@@ -30,7 +30,8 @@ nano ~/.local/share/ktt/api-key        # paste the key, save, exit
 chmod 600 ~/.local/share/ktt/api-key   # only you can read it
 ```
 
-The file holds just the key, nothing else. On Windows the file is `%LOCALAPPDATA%\ktt\api-key`.
+The file holds just the key, nothing else. On Windows the file is `%LOCALAPPDATA%\ktt\api-key`. When the
+environment variable `KTT_DB_API_KEY` is set, the example uses the key in it and does not read the file.
 
 ## 4. Download the server's certificate
 

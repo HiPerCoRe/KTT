@@ -21,6 +21,8 @@ void ResultRepository::CreateResults(
         VALUES (?, ?, ?)
     )");
 
+    // One prepared statement serves every row: bound, executed, then reset for the next. Results whose status is not
+    // Ok are not stored.
     for (const auto& result : results)
     {
         if (result.GetStatus() != ResultStatus::Ok)
@@ -68,6 +70,7 @@ std::vector<KernelResult> ResultRepository::SimpleGetBestResults(
     statement.BindText(2, device.name);
     statement.BindText(3, device.vendor);
     statement.BindText(4, device.type);
+    // Parameter 5 switches the compute capability clause on only for a CUDA device with both capability values.
     statement.BindInt(5, isCuda ? 1 : 0);
     statement.BindInt(6, static_cast<int>(ComputeApi::CUDA));
     statement.BindInt(7, major);
@@ -93,6 +96,8 @@ std::vector<StoredResult> ResultRepository::ResultsByRunIds(
     if (runIds.empty() || limit == 0)
         return {};
 
+    // One placeholder per run id. Database passes at most one page of runs (Database::RunBatchSize), which keeps the
+    // statement under SQLite's limit on bound parameters.
     Statement statement(connection,
         "SELECT tuning_result.result, tuning_run.output_format_id, tuning_run.time_unit, tuning_result.duration "
         "FROM tuning_result "

@@ -13,6 +13,7 @@ using json = nlohmann::json;
 // Longest part of a response body quoted in an exception message.
 constexpr size_t MaxQuotedBodyLength = 300;
 
+// The text cut to MaxQuotedBodyLength bytes, with "..." appended when it was cut.
 std::string Quote(const std::string &text)
 {
     if (text.size() <= MaxQuotedBodyLength)
@@ -21,7 +22,7 @@ std::string Quote(const std::string &text)
     return text.substr(0, MaxQuotedBodyLength) + "...";
 }
 
-// Whether a parsed body is a ktt-db error body: a JSON object with a string "error" (endpoints.md, "Errors").
+// Whether a parsed body is an error body of the ktt-db server API: a JSON object with a string "error".
 bool IsErrorBody(const json &parsed)
 {
     return parsed.is_object() && parsed.contains("error") && parsed["error"].is_string();
@@ -72,9 +73,12 @@ std::optional<json> CallRemote(const RemoteClient &client, const std::string &op
     }
     catch (const KttException &error)
     {
+        // No response was received (RemoteClient has made the retries it may): the message gets the operation as its
+        // prefix, with the API key redacted.
         throw KttException(operation + " failed: " + client.Redact(error.what()));
     }
 
+    // Only a 404 with a ktt-db error body means "not found"; any other 404 (e.g. from a proxy) is thrown below.
     if (response.status == 404 && notFoundIsEmpty)
     {
         const json errorBody = json::parse(response.body, nullptr, false);

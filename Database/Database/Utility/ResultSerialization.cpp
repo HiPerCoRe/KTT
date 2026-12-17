@@ -19,12 +19,14 @@ std::string ResultSerialization::SerializeResult(const KernelResult& result, con
         return SerializeResultJsonT4(result, indent);
     case ktt::OutputFormat::XML:
     {
+        // A document whose root is one KernelResult element, the element DeserializeResult reads back.
         pugi::xml_document document;
         AppendKernelResult(document, result);
         std::ostringstream stream;
         document.save(stream);
         return stream.str();
     }
+    // Any other value is written as plain JSON.
     case ktt::OutputFormat::JSON:
     default:
         return nlohmann::json(result).dump(indent);
@@ -43,6 +45,7 @@ KernelResult ResultSerialization::DeserializeResult(const std::string& text, con
         document.load_string(text.c_str());
         return ParseKernelResult(document.child("KernelResult"));
     }
+    // Any other value is read as plain JSON; malformed JSON throws nlohmann::json::parse_error.
     case ktt::OutputFormat::JSON:
     default:
         return nlohmann::json::parse(text).get<KernelResult>();

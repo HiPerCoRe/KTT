@@ -183,6 +183,8 @@ size_t ConfigurationTree::GetConfigurationFingerprint() const
             result = FingerprintUtility::HashFunction(result, FingerprintUtility::HashString(value));
         }
 
+        // The children of a node hold the values of the parameter on the next level. They are sorted by the rank of
+        // their values, so the walk visits them in the same order whatever order the values were listed in.
         std::vector<const ConfigurationNode*> children;
         children.reserve(node->GetChildrenCount());
 

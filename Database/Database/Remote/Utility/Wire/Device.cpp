@@ -8,6 +8,7 @@ namespace ktt::db::wire
 namespace
 {
 
+// The text, or std::nullopt when it is unset or empty.
 std::optional<std::string> NonEmpty(const std::optional<std::string> &text)
 {
     return text.has_value() && !text->empty() ? text : std::nullopt;

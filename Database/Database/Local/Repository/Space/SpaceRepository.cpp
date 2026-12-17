@@ -16,6 +16,7 @@ std::optional<Space> SpaceRepository::GetSpace(sqlite3* connection, Space space)
     )");
 
     statement.BindInt64(1, static_cast<int64_t>(space.kernelId));
+    // Fingerprints are compared as decimal text, the form they are stored in (a size_t can exceed SQLite's INTEGER).
     statement.BindText(2, std::to_string(space.spaceFingerprint));
     statement.BindText(3, std::to_string(space.parameterFingerprint));
 
@@ -39,6 +40,7 @@ Space SpaceRepository::CreateSpace(sqlite3* connection, Space space)
     )");
 
     statement.BindInt64(1, static_cast<int64_t>(space.kernelId));
+    // Fingerprints are stored as decimal text, because a size_t can exceed SQLite's signed 64-bit INTEGER.
     statement.BindText(2, std::to_string(space.spaceFingerprint));
     statement.BindText(3, std::to_string(space.parameterFingerprint));
     statement.BindOptionalText(4, space.name);

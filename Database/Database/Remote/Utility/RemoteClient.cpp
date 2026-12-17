@@ -13,6 +13,7 @@
 namespace ktt::db
 {
 
+// True when text starts with prefix, comparing ASCII letters case-insensitively (URL schemes are case-insensitive).
 static bool StartsWithIgnoringCase(const std::string &text, std::string_view prefix)
 {
     return text.size() >= prefix.size() && std::equal(prefix.begin(), prefix.end(), text.begin(), [](char a, char b) {
@@ -20,6 +21,8 @@ static bool StartsWithIgnoringCase(const std::string &text, std::string_view pre
     });
 }
 
+// Returns the URL without trailing slashes. Throws KttException unless it has an http:// or https:// scheme and
+// something after it, and has no whitespace, control character, query ('?') or fragment ('#').
 static std::string NormalizeBaseUrl(std::string baseUrl)
 {
     const bool http = StartsWithIgnoringCase(baseUrl, "http://");
@@ -46,6 +49,7 @@ static std::string NormalizeBaseUrl(std::string baseUrl)
     return baseUrl;
 }
 
+// Throws KttException when the key is empty or has a control character, which could not be sent in a header line.
 static void ValidateApiKey(const std::string &apiKey)
 {
     // The key is never part of the message.
@@ -122,6 +126,7 @@ std::string RemoteClient::Redact(std::string text) const
 {
     static const std::string Replacement = "<api key>";
 
+    // The search resumes after the inserted replacement, so a replacement is never searched again.
     for (size_t position = text.find(m_ApiKey); position != std::string::npos;
          position = text.find(m_ApiKey, position + Replacement.size()))
         text.replace(position, m_ApiKey.size(), Replacement);
@@ -138,6 +143,7 @@ std::chrono::milliseconds RemoteClient::GetBackoff(const uint32_t retry)
 {
     std::chrono::milliseconds backoff = InitialBackoff;
 
+    // InitialBackoff * 2^(retry - 1), capped at MaxBackoff; the loop stops at the cap, so a large retry cannot overflow.
     for (uint32_t i = 1; i < retry && backoff < MaxBackoff; ++i)
         backoff *= 2;
 

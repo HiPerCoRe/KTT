@@ -2,6 +2,10 @@
 
 #if defined(KTT_DATABASE) || defined(KTT_REMOTE_DATABASE)
 
+// UuidGenerator, shared by both databases: random version 4 UUIDs (runs in the local database, correlation ids of
+// remote requests), time-ordered version 7 UUIDs (runs created through the remote database), and the conversion to
+// and from the 8-4-4-4-12 text form. Plain unit tests without a database.
+
 #include <chrono>
 #include <cstdint>
 #include <set>
@@ -16,6 +20,7 @@ using ktt::db::UuidGenerator;
 namespace
 {
 
+// The Unix time in milliseconds that a version 7 UUID carries in its first 48 bits (big-endian).
 uint64_t TimestampMs(const uuid& id)
 {
     uint64_t ms = 0;
@@ -26,6 +31,7 @@ uint64_t TimestampMs(const uuid& id)
     return ms;
 }
 
+// The current Unix time in milliseconds, read from the system clock.
 uint64_t NowMs()
 {
     const auto now = std::chrono::system_clock::now().time_since_epoch();
@@ -39,6 +45,7 @@ TEST_CASE("GenerateUuid produces a version 4 UUID with the RFC variant", "Uuid")
     const auto id = UuidGenerator::GenerateUuid();
 
     REQUIRE(UuidGenerator::GetVersion(id) == 4);
+    // The RFC variant sets the two top bits of byte 8 to 10.
     REQUIRE((id[8] & 0xC0) == 0x80);
 }
 
@@ -65,6 +72,8 @@ TEST_CASE("GenerateUuidV7 ids from different milliseconds sort in creation order
     const auto first = UuidGenerator::GenerateUuidV7();
     const auto start = NowMs();
 
+    // Waits for the next millisecond, so the second id has a larger timestamp. Within one millisecond the order is
+    // decided by random bits.
     while (NowMs() == start)
     {
     }

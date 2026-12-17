@@ -227,7 +227,10 @@ public:
     bool SaveSourceCode(size_t kernelFingerprint, const std::vector<SourceDefinition> &definitions) const;
 
 private:
+    /// Sends every request: base URL, API key, retries and the HTTP client. Held by pointer so that the internal
+    /// RemoteClient type stays out of this public header.
     std::unique_ptr<RemoteClient> m_Client;
+    /// RemoteDatabaseOptions::sourceCodeProvider; empty when no source code is uploaded.
     SourceCodeProvider m_SourceCodeProvider;
 };
 

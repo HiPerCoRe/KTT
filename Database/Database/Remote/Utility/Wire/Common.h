@@ -1,7 +1,7 @@
 #pragma once
 
 // Internal to the remote database client (not exported): the wire types of the ktt-db application API. Each type in
-// this folder mirrors one schema of the server's OpenAPI document (ktt_db.json) and has the same name:
+// this folder mirrors one schema of the ktt-db server API and has the same name:
 // - a request has to_json and a static From that maps KTT's type to it;
 // - a response has from_json and a To... method that maps it to KTT's type.
 // A response type holds only the fields the client reads. Its from_json throws KttException or a JSON exception for a

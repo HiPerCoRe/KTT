@@ -2,6 +2,9 @@
 
 #if defined(KTT_DATABASE) && !defined(_MSC_VER)
 
+// With neither XDG_DATA_HOME nor HOME set, the local Database has no default location for its file and the default
+// constructor throws a KttException. Both variables are restored when the test ends.
+
 #include <Api/KttException.h>
 #include <Database/Local/Database.h>
 

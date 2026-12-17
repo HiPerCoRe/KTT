@@ -35,12 +35,27 @@ public:
     /** Finalizes the statement. */
     ~Statement();
 
+    /** Not copyable: a copy would finalize the same statement handle twice. */
     Statement(const Statement&) = delete;
     Statement& operator=(const Statement&) = delete;
 
+    // The Bind methods do not check SQLite's return code: a failed bind, such as an index out of range, is not
+    // reported, and the parameter stays NULL.
+    /** @fn void BindInt(const int index, const int value)
+     * Binds a 32-bit integer.
+     */
     void BindInt(const int index, const int value);
+    /** @fn void BindInt64(const int index, const int64_t value)
+     * Binds a 64-bit integer.
+     */
     void BindInt64(const int index, const int64_t value);
+    /** @fn void BindText(const int index, const std::string& value)
+     * Binds UTF-8 text. SQLite copies the string, so value need not outlive the call.
+     */
     void BindText(const int index, const std::string& value);
+    /** @fn void BindNull(const int index)
+     * Binds SQL NULL.
+     */
     void BindNull(const int index);
 
     /** @fn void BindUuid(const int index, const uuid& value)
@@ -76,9 +91,21 @@ public:
      */
     void Reset();
 
+    /** @fn bool IsNull(const int column) const
+     * @return True when the column of the current row is NULL.
+     */
     bool IsNull(const int column) const;
+    /** @fn int GetInt(const int column) const
+     * Returns the column as a 32-bit integer (0 when it is NULL).
+     */
     int GetInt(const int column) const;
+    /** @fn int64_t GetInt64(const int column) const
+     * Returns the column as a 64-bit integer (0 when it is NULL).
+     */
     int64_t GetInt64(const int column) const;
+    /** @fn size_t GetSizeT(const int column) const
+     * Returns the column as a 64-bit integer cast to size_t; meant for row ids and counts, which are never negative.
+     */
     size_t GetSizeT(const int column) const;
 
     /** @fn std::string GetText(const int column) const
@@ -98,10 +125,15 @@ public:
     uuid GetUuid(const int column) const;
 
 private:
+    /// Connection the statement was prepared on; not owned. Used to read the last error message.
     sqlite3* m_Connection;
+    /// The prepared statement, owned and finalized by the destructor.
     sqlite3_stmt* m_Statement;
     std::string m_Sql; ///< SQL text collapsed to a single line, for error messages.
 
+    /** @fn void ThrowError(const std::string& action, const std::string& reason) const
+     * @throw KttException Always, with the message `Failed to <action> statement "<sql>": <reason>`.
+     */
     [[noreturn]] void ThrowError(const std::string& action, const std::string& reason) const;
 };
 

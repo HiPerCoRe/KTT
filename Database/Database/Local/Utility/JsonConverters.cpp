@@ -4,6 +4,7 @@
 namespace ktt::db
 {
 
+// Uses camelCase keys; a kernel without a name is written as null.
 void to_json(nlohmann::json& j, const KernelStats& stats)
 {
     j = nlohmann::json{
@@ -16,6 +17,8 @@ void to_json(nlohmann::json& j, const KernelStats& stats)
     };
 }
 
+// The four counts are required (nlohmann::json throws when one is missing). A missing or null name gives std::nullopt
+// and a missing or null benchmarkName an empty string.
 void from_json(const nlohmann::json& j, KernelStats& stats)
 {
     j.at("spaceCount").get_to(stats.spaceCount);

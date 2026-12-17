@@ -2,6 +2,11 @@
 
 #if defined(KTT_DATABASE)
 
+// KTT serializes durations in the time unit set in the global TimeConfiguration, so the local Database stores the unit
+// with each run and switches to it (through TimeUnitGuard) while it reads that run back. The tests change the global
+// time unit between saving and loading and expect the original durations. They use in-memory SQLite connections and,
+// for SyncFrom, a temporary file.
+
 #include <filesystem>
 #include <sqlite3.h>
 #include <string>
@@ -45,6 +50,7 @@ std::string QueryText(sqlite3 *connection, const std::string &sql)
     return value;
 }
 
+// The time unit currently set in the global TimeConfiguration.
 ktt::TimeUnit CurrentTimeUnit()
 {
     return ktt::TimeConfiguration::GetInstance().GetTimeUnit();
@@ -141,6 +147,7 @@ TEST_CASE("Database stores the time unit per run", "Database")
     const ktt::db::Database db(connection.handle);
     const auto tuningInfo = MakeTuningInfo();
 
+    // Two runs saved under different time units; the guard restores the unit active before the test case.
     const ktt::db::TimeUnitGuard testScope(ktt::TimeUnit::Nanoseconds);
     db.SaveResults(tuningInfo, {MakeResult("simpleKernel", 64, 3 * Millisecond)});
 

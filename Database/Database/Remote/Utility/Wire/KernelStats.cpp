@@ -8,6 +8,8 @@ namespace ktt::db::wire
 namespace
 {
 
+// A required count field. Throws KttException when it is negative, and a JSON exception when it is missing or not an
+// integer.
 size_t CountFromJson(const json &source, const char *key)
 {
     const auto count = source.at(key).get<int64_t>();

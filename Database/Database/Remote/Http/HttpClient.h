@@ -52,6 +52,7 @@ public:
     }
 
 private:
+    /// Returned by IsRetryable.
     bool m_Retryable;
 };
 
@@ -62,6 +63,7 @@ private:
 class HttpClient
 {
 public:
+    /** Virtual, because clients are owned and destroyed through std::shared_ptr<HttpClient>. */
     virtual ~HttpClient() = default;
 
     /** @fn virtual HttpResponse Send(std::string_view method, const std::string& url, const HttpHeaders& headers,

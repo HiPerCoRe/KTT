@@ -13,15 +13,16 @@ namespace ktt::db::wire
 {
 
 /** @struct FindSpaceResponse
- * The response of GET /kernel/{kernel_fingerprint}/space (FindSpaceResponse in ktt_db.json).
+ * The response of GET /kernel/{kernel_fingerprint}/space.
  */
 struct FindSpaceResponse
 {
+    /// The server's id of the space, used in the paths .../space/{id}/run and .../space/{id}/result.
     int64_t spaceId{};
 };
 
 /** @struct SpaceRun
- * A run of a space with what GetBestResults' predicates need (SpaceRun in ktt_db.json).
+ * A run of a space with what GetBestResults' predicates need.
  */
 struct SpaceRun
 {
@@ -31,7 +32,7 @@ struct SpaceRun
 };
 
 /** @struct SpaceRunsResponse
- * One page of GET /kernel/{kernel_fingerprint}/space/{id}/run (SpaceRunsResponse in ktt_db.json).
+ * One page of GET /kernel/{kernel_fingerprint}/space/{id}/run.
  */
 struct SpaceRunsResponse
 {

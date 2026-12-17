@@ -34,6 +34,11 @@ void Schema::CreateIfNotExists(sqlite3* connection)
             "and no tuning_benchmark), which is not supported; delete the file and let KTT recreate it");
     }
 
+    // The whole script runs in one sqlite3_exec call; IF NOT EXISTS and ON CONFLICT DO NOTHING make a rerun on an
+    // existing database a no-op. The ids of compute_api and output_format equal the ComputeApi and OutputFormat enum
+    // values, so the repositories store the enums directly. Unset optional device values are stored as placeholders
+    // (-1 and '') instead of NULL, because a unique index treats NULLs as distinct and would admit duplicates.
+    // Fingerprints are TEXT holding the decimal value, as a size_t can exceed SQLite's signed 64-bit INTEGER.
     const auto createSchemaSQL = R"(
 CREATE TABLE IF NOT EXISTS compute_api
 (

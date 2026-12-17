@@ -102,6 +102,7 @@ Database::Database(sqlite3 *connection) : m_Connection(connection), m_OwnsConnec
     m_DatabasePath = filePath.empty() ? std::filesystem::path(":memory:") : filePath;
 
     ktt::Logger::LogInfo("Initializing database from existing SQLite connection at " + ToUtf8(m_DatabasePath));
+    // SQLite enforces foreign keys only when each connection turns them on; the schema relies on them.
     sqlite3_exec(m_Connection, "PRAGMA foreign_keys = ON;", nullptr, nullptr, nullptr);
     Schema::CreateIfNotExists(m_Connection);
 }
@@ -133,6 +134,7 @@ void Database::OpenOrCreateDatabase() const
         m_Connection = nullptr;
         throw std::runtime_error("Failed to open or create database: " + error);
     }
+    // SQLite enforces foreign keys only when each connection turns them on; the schema relies on them.
     sqlite3_exec(m_Connection, "PRAGMA foreign_keys = ON;", nullptr, nullptr, nullptr);
     Schema::CreateIfNotExists(m_Connection);
 }
@@ -275,6 +277,8 @@ std::optional<std::vector<KernelResult>> Database::GetBestResults(const GetBestR
     std::vector<StoredResult> bestResults;
     size_t offset = 0;
 
+    // Pages through the space's runs RunBatchSize at a time until a page comes back empty. Only the best query.limit
+    // results across all pages are kept, so memory stays bounded by one page plus the limit.
     for (auto runs = RunRepository::GetRunsBySpaceId(m_Connection, space.value().id.value(), offset, RunBatchSize);
          !runs.empty();
          runs = RunRepository::GetRunsBySpaceId(m_Connection, space.value().id.value(), offset, RunBatchSize))
@@ -290,6 +294,7 @@ std::optional<std::vector<KernelResult>> Database::GetBestResults(const GetBestR
             bool keep = true;
             if (query.devicePredicate)
                 keep = keep && (*query.devicePredicate)(run.deviceInfo);
+            // A run without input data cannot satisfy an input predicate, so it is dropped when one is given.
             if (query.inputPredicate)
             {
                 if (run.inputData)
@@ -349,6 +354,7 @@ size_t Database::SyncFrom(const Database &other) const
     size_t total = 0;
     TransactionGuard transaction(m_Connection);
 
+    // Reads the other database's runs RunBatchSize at a time; total counts the runs read so far and is the next offset.
     for (auto records = RunRepository::GetRuns(source, total, RunBatchSize); !records.empty();
          records = RunRepository::GetRuns(source, total, RunBatchSize))
     {
@@ -356,6 +362,7 @@ size_t Database::SyncFrom(const Database &other) const
 
         for (const auto &record : records)
         {
+            // Row ids differ between databases, so a run is identified by its GUID; one already here is skipped.
             if (RunRepository::RunExists(m_Connection, record.guid))
                 continue;
 

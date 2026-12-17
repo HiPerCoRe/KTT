@@ -228,14 +228,6 @@ protected:
         });
         m_tuner->SetValidationMethod(ktt::ValidationMethod::SideBySideComparison, 0.01);
     }
-
-    void SaveTuningResults(const vector<ktt::KernelResult>& results) override
-    {
-        // Output.xml and Output.json
-        ExampleBase::SaveTuningResults(results);
-        // JSON_T4 shares the .json extension with JSON, so it gets its own base name: Output.t4.json
-        m_tuner->SaveResults(results, "Output.t4", ktt::OutputFormat::JSON_T4);
-    }
 };
 
 int main(int argc, char **argv)

@@ -2,6 +2,11 @@
 
 #if defined(KTT_DATABASE)
 
+// Which stored runs SimpleGetBestResults treats as coming from the same device as the TuningInfo it is given. A device
+// matches when it is the same model (name, vendor and type). A CUDA device of another model also matches a CUDA query
+// when its compute capability has the same major version and a minor version at most one apart. The database lives in
+// an in-memory SQLite connection.
+
 #include <cstdint>
 #include <string>
 
@@ -137,6 +142,8 @@ TEST_CASE("Database does not match devices across compute APIs by capability", "
 
     SECTION("A CUDA query does not match a stored OpenCL device of another model")
     {
+        // The one result found is the 5 ms run of the CUDA device "GPU A" (same compute capability), not the 7 ms run
+        // of the OpenCL device "GPU C".
         const auto loaded = db.SimpleGetBestResults(MakeCudaDevice("GPU B", 8, 6)).value();
         REQUIRE(loaded.size() == 1);
         REQUIRE(loaded[0].GetKernelDuration() == 5 * Millisecond);
@@ -144,6 +151,7 @@ TEST_CASE("Database does not match devices across compute APIs by capability", "
 
     SECTION("The same model matches across compute APIs")
     {
+        // A Vulkan query for "GPU A" finds the run saved through CUDA on that model.
         const auto loaded = db.SimpleGetBestResults(MakeExtensionsDevice("GPU A", ktt::ComputeApi::Vulkan)).value();
         REQUIRE(loaded.size() == 1);
         REQUIRE(loaded[0].GetKernelDuration() == 5 * Millisecond);

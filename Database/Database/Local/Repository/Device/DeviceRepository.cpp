@@ -55,6 +55,7 @@ size_t DeviceRepository::CreateDeviceApi(sqlite3* connection, const DeviceApi& d
         VALUES (?, ?, ?, ?)
     )");
 
+    // The ids of the compute_api table equal the ComputeApi enum values, so the enum is stored directly.
     statement.BindInt(1, static_cast<int>(deviceApi.computeApi));
     BindDeviceApiVersionAndExtensions(statement, 2, deviceApi);
     statement.Execute();
@@ -122,6 +123,9 @@ std::optional<DbDevice> DeviceRepository::GetDevice(sqlite3* connection, const D
     return DbDevice::FromRow(statement);
 }
 
+// Resolves the device's three rows in turn: the model (device_info), the API with its version and extensions
+// (device_api), then the device row that joins them with the identifier and driver. Each is reused when an equal row
+// exists, otherwise inserted.
 Device DeviceRepository::GetOrCreateDevice(sqlite3* connection, const Device& device)
 {
     Device output = device;
@@ -164,6 +168,7 @@ Device Device::FromDeviceInfo(const DeviceInfo& deviceInfo)
     device.extensions = deviceInfo.extensions;
     device.cudaComputeCapabilityMajor = deviceInfo.cudaComputeCapabilityMajor;
     device.cudaComputeCapabilityMinor = deviceInfo.cudaComputeCapabilityMinor;
+    // device.device_identifier is part of a unique lookup, so an unknown identifier is stored as the NoText placeholder.
     device.deviceIdentifier = deviceInfo.deviceIdentifier.value_or(NoText);
     device.driverVersion = deviceInfo.driverVersion;
     return device;
@@ -179,6 +184,8 @@ DbDeviceInfo DbDeviceInfo::FromRow(const Statement& statement)
     };
 }
 
+// Reads a device_api row, turning the stored placeholders (NoCudaComputeCapability, NoText) back into unset values and
+// the compute_api_id back into the ComputeApi enum.
 DeviceApi DeviceApi::FromRow(const Statement& statement)
 {
     const int major = statement.GetInt(2);

@@ -24,8 +24,10 @@ using ktt::db::test::ScopedEnvironmentVariable;
 namespace
 {
 
+// The key the tests write into the key file.
 const std::string FileKey = "kttak-key-from-the-file";
 
+// The message of the KttException the action throws, or an empty string when it throws none.
 std::string ExceptionText(const std::function<void()> &action)
 {
     try
@@ -57,6 +59,7 @@ struct DataHome
         std::filesystem::remove_all(root);
     }
 
+    // Where RemoteDatabase looks for the key with this XDG_DATA_HOME.
     std::filesystem::path KeyFile() const
     {
         return root / "ktt" / "api-key";

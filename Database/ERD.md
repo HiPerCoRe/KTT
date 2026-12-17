@@ -84,8 +84,8 @@ erDiagram
         INTEGER tuner_id FK "NOT NULL"
         INTEGER output_format_id FK "NOT NULL"
         TEXT time_unit "NOT NULL CHECK"
-        TIMESTAMP created_at "DEFAULT CURRENT_TIMESTAMP"
         INTEGER input_id FK "nullable"
+        TIMESTAMP created_at "DEFAULT CURRENT_TIMESTAMP"
     }
 
     tuning_result {
@@ -140,6 +140,8 @@ erDiagram
   - `device_api.extensions`: `''` for devices without extensions (CUDA, C++)
   - `device.device_identifier`: `''` when the compute API does not expose a UUID (e.g. the C++/CPU backend)
   - `device.driver_version`: `''` when unknown or not applicable (e.g. the C++/CPU backend)
+- The fingerprint columns (`kernel_fingerprint`, `parameter_fingerprint`, `space_fingerprint`) are `TEXT` holding the
+  decimal value, because a `size_t` can exceed SQLite's signed 64-bit `INTEGER`.
 - `tuner` records the tuner that produced a run, from `ktt::db::TuningInfo::tuner` (name is always `KTT`, version is
   `ktt::GetKttVersionString()`).
 - The hierarchy is benchmark → kernel → space → run → result. A `tuning_benchmark` is a named problem (for example

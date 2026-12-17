@@ -154,6 +154,8 @@ public:
     size_t SyncFrom(const Database &other) const;
 
 private:
+    /// Number of runs GetBestResults and SyncFrom read per page, so a space or database with many runs is never loaded
+    /// at once. It also bounds the run ids bound to one ResultRepository::ResultsByRunIds query.
     static constexpr size_t RunBatchSize = 500;
 
     /** @fn void OpenOrCreateDatabase() const
@@ -168,7 +170,10 @@ private:
      */
     void CloseDatabase() const;
 
+    /// The database file: the given path, ktt.db in the default data directory, or for a connection passed in, its main
+    /// database file (":memory:" when it has none). Opened by OpenOrCreateDatabase and named in log messages.
     std::filesystem::path m_DatabasePath;
+    /// The SQLite handle; null until OpenOrCreateDatabase succeeds. Mutable because opening and closing are const.
     mutable sqlite3 *m_Connection;
     bool m_OwnsConnection{true}; ///< Whether this instance owns Connection and must close it on destruction.
 };

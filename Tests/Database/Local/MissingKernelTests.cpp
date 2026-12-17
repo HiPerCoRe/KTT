@@ -2,6 +2,10 @@
 
 #if defined(KTT_DATABASE)
 
+// What the read methods of the local Database return when there is nothing to return. A kernel or tuning space that was
+// never saved gives std::nullopt, while a stored tuning problem whose results are all filtered out gives an empty list.
+// The database lives in an in-memory SQLite connection.
+
 #include <functional>
 
 #include <Database/Local/Database.h>
@@ -37,6 +41,7 @@ TEST_CASE("Database returns an empty list for a stored tuning problem without ma
     const auto tuningInfo = MakeTuningInfo();
     db.SaveResults(tuningInfo, {MakeResult("kernel", 64, 5 * Millisecond)});
 
+    // A device filter that rejects every device, so the stored run does not match.
     const ktt::db::GetBestResultsQuery noDevice{tuningInfo.spaceInfo,
         std::function<bool(const ktt::db::DeviceInfo &)>([](const ktt::db::DeviceInfo &) { return false; }),
         std::nullopt, 10};

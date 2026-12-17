@@ -1,10 +1,17 @@
 #pragma once
 
-// In-memory fake of the ktt-db application API (/ktt-db/app/...) for the remote database parity tests (R8.2). Included
-// only inside the KTT_REMOTE_DATABASE guard. It plays the server behind an HttpClient: it keeps benchmark and kernel
-// names, kernels, spaces, runs and results in memory and answers the endpoints that RemoteDatabase uses, following the rules documented in the
-// server's OpenAPI (ktt_db.json). One API key sees everything (a single realm). A request that breaks the documented
+// In-memory fake of the ktt-db application API (/ktt-db/app/...) for the remote database parity tests. Included only
+// inside the KTT_REMOTE_DATABASE guard. It plays the server behind an HttpClient: it keeps benchmark and kernel names,
+// kernels, spaces, runs and results in memory and answers the endpoints that RemoteDatabase uses, following the rules
+// of the server's API description. One API key sees everything (a single realm). A request that breaks the documented
 // shape gets 400, so a parity test also checks the request bodies. Thread-safe.
+//
+// Unlike FakeHttpClient, which answers from a script, this fake has state: a run saved through one RemoteDatabase call
+// is found by the next one. The parity tests run the same saves and reads on it and on a local Database and compare
+// the answers. Served endpoints: POST /run, POST /result/best, GET /kernel/{fingerprint}/stats,
+// GET /kernel/{fingerprint}/space, GET /kernel/{fingerprint}/space/{id}/run and
+// POST /kernel/{fingerprint}/space/{id}/result. Any other request gets 404. The fake never stores source code: every
+// saved run reports kernel_has_code false.
 
 #include <algorithm>
 #include <cstddef>
@@ -33,10 +40,14 @@ class FakeKttDbServer : public HttpClient
 public:
     using json = nlohmann::json;
 
+    // `baseUrl` must be the host the RemoteDatabase under test is given; requests to another URL get 404.
     explicit FakeKttDbServer(std::string baseUrl = "http://ktt-db.test") :
         m_Prefix(std::move(baseUrl) + "/ktt-db/app")
     {}
 
+    // Handles one request as the server would. It first checks the headers every request needs (x-api-key,
+    // correlation-id, and content-type when there is a body), then routes by method and path. A body or a query
+    // value that cannot be parsed or breaks a rule throws inside the handlers, which turns into a 400 response.
     HttpResponse Send(std::string_view method, const std::string &url, const HttpHeaders &headers,
         const std::string &body) override
     {
@@ -93,12 +104,14 @@ public:
         }
     }
 
+    // Number of requests received so far, including rejected ones.
     size_t RequestCount() const
     {
         std::lock_guard<std::mutex> lock(m_Mutex);
         return m_RequestCount;
     }
 
+    // Number of stored runs. Saving a run id again does not add a run.
     size_t RunCount() const
     {
         std::lock_guard<std::mutex> lock(m_Mutex);
@@ -106,6 +119,7 @@ public:
     }
 
 private:
+    // A stored kernel. Its name and benchmark are set when the first run of the kernel is saved.
     struct Kernel
     {
         int64_t id;
@@ -113,6 +127,8 @@ private:
         std::string benchmarkName;
     };
 
+    // A stored tuning space: the three fingerprints of a tuning problem, as decimal strings, and the id the server
+    // gives it.
     struct Space
     {
         int64_t id;
@@ -121,6 +137,7 @@ private:
         std::string spaceFingerprint;
     };
 
+    // One stored kernel result: the two durations the server sorts by and the serialized KernelResult as sent.
     struct Result
     {
         int64_t id;
@@ -129,6 +146,7 @@ private:
         json payload;
     };
 
+    // One stored tuning run: its UUID, the space it belongs to, the device and tuner as sent, and its results.
     struct Run
     {
         std::string id;
@@ -141,6 +159,7 @@ private:
         std::vector<Result> results;
     };
 
+    // The base URL followed by /ktt-db/app.
     std::string m_Prefix;
     mutable std::mutex m_Mutex;
     size_t m_RequestCount = 0;
@@ -186,12 +205,14 @@ private:
         return "C++";
     }
 
+    // True when a header with this (lower-case) name is present and not empty.
     static bool HasHeader(const HttpHeaders &headers, const std::string &name)
     {
         return std::any_of(headers.begin(), headers.end(),
             [&name](const auto &header) { return header.first == name && !header.second.empty(); });
     }
 
+    // An error response with the server's error body, {"error": message}.
     static HttpResponse Error(const long status, const std::string &message)
     {
         return HttpResponse{status, json{{"error", message}}.dump()};
@@ -206,11 +227,13 @@ private:
         return HttpResponse{404, json{{"error", "space not found"}, {"code", "space_not_found"}}.dump()};
     }
 
+    // A success response with the given JSON body; 201 is used for a newly created run.
     static HttpResponse Ok(const json &body, const long status = 200)
     {
         return HttpResponse{status, body.dump()};
     }
 
+    // The segments of a path that starts with '/', e.g. "/kernel/42/stats" gives {"kernel", "42", "stats"}.
     static std::vector<std::string> Split(const std::string &path)
     {
         std::vector<std::string> segments;
@@ -230,6 +253,8 @@ private:
         return segments;
     }
 
+    // The key=value pairs of a query string (the part after '?'). Values are not percent-decoded, because the
+    // requests of RemoteDatabase carry only numbers there.
     static std::map<std::string, std::string> ParseQuery(const std::string &query)
     {
         std::map<std::string, std::string> values;
@@ -257,6 +282,8 @@ private:
         return text;
     }
 
+    // Reads the optional "limit" of a request body into `limit` (left at its default when absent or null) and
+    // rejects a value outside 1 to 1000.
     static void CheckLimit(const json &request, int64_t &limit)
     {
         if (request.contains("limit") && !request["limit"].is_null())
@@ -268,6 +295,8 @@ private:
         }
     }
 
+    // Checks that a device object has every key, with the right type or null where null is allowed, and a known
+    // compute API.
     static void CheckDevice(const json &device)
     {
         static const std::set<std::string> Apis{"opencl", "cuda", "vulkan", "cpp"};
@@ -328,6 +357,7 @@ private:
         return spaceInfo;
     }
 
+    // The space of a tuning problem given by its three fingerprints, or nullptr.
     const Space *FindSpace(const std::string &kernel, const std::string &parameter, const std::string &space) const
     {
         for (const auto &candidate : m_Spaces)
@@ -340,6 +370,7 @@ private:
         return nullptr;
     }
 
+    // The space with this id, or nullptr when there is none or it belongs to another kernel.
     const Space *FindSpace(const std::string &kernel, const int64_t spaceId) const
     {
         for (const auto &candidate : m_Spaces)
@@ -351,6 +382,8 @@ private:
         return nullptr;
     }
 
+    // One result as the server returns it: the durations, the output format and time unit of its run, and the
+    // stored result object.
     static json ResultOut(const Run &run, const Result &result)
     {
         return json{{"duration", result.duration}, {"total_duration", result.totalDuration},
@@ -381,6 +414,9 @@ private:
         return json{{"results", std::move(list)}};
     }
 
+    // POST /run: checks the body, creates the kernel and the space when they are new and stores the run with its
+    // results. The run id is chosen by the client, so saving the same id again stores nothing and answers 200 with
+    // the stored run; a new run answers 201.
     HttpResponse SaveRun(const json &request)
     {
         const std::string id = request.at("id").get<std::string>();
@@ -487,6 +523,7 @@ private:
             && storedMinor >= minor - 1 && storedMinor <= minor + 1;
     }
 
+    // POST /result/best: the fastest results of the tuning problem on matching devices, at most "limit" (default 50).
     HttpResponse BestResults(const json &request)
     {
         const json &info = request.at("tuning_info");
@@ -512,6 +549,8 @@ private:
         return Ok(ResultList(runs, limit));
     }
 
+    // GET /kernel/{fingerprint}/space?parameter_fingerprint=...&space_fingerprint=...: the ids of the space and the
+    // kernel of a tuning problem.
     HttpResponse GetSpace(const std::string &fingerprint, const std::map<std::string, std::string> &query)
     {
         CheckFingerprint(fingerprint);
@@ -524,6 +563,8 @@ private:
         return Ok(json{{"space_id", space->id}, {"kernel_id", m_Kernels.at(fingerprint).id}});
     }
 
+    // GET /kernel/{fingerprint}/space/{id}/run?offset=...&limit=...: one page of the runs of a space, in creation
+    // order, at most 500 per page. Every run gets the same fixed created_at, because no test depends on its value.
     HttpResponse SpaceRuns(const std::string &fingerprint, const int64_t spaceId,
         const std::map<std::string, std::string> &query)
     {
@@ -559,6 +600,8 @@ private:
         return Ok(json{{"runs", std::move(runs)}});
     }
 
+    // POST /kernel/{fingerprint}/space/{id}/result: the fastest results of the listed runs (1 to 500 run ids) of a
+    // space, at most "limit" (default 50). Ids of runs that are not in the space are ignored.
     HttpResponse RunResults(const std::string &fingerprint, const int64_t spaceId, const json &request)
     {
         if (FindSpace(fingerprint, spaceId) == nullptr)
@@ -588,6 +631,8 @@ private:
         return Ok(ResultList(runs, limit));
     }
 
+    // GET /kernel/{fingerprint}/stats: the counts over all runs of a kernel, a device being one model (name, vendor
+    // and type), together with the kernel's name and benchmark. 404 for a kernel without runs.
     HttpResponse Stats(const std::string &fingerprint)
     {
         CheckFingerprint(fingerprint);

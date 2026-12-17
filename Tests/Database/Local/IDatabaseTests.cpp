@@ -2,6 +2,10 @@
 
 #if defined(KTT_DATABASE)
 
+// IDatabase is the interface shared by the local Database and RemoteDatabase. The static checks below make sure it is
+// an abstract base class with a virtual destructor, and the test uses the local Database (in-memory SQLite) only
+// through that interface.
+
 #include <filesystem>
 #include <type_traits>
 
@@ -15,7 +19,7 @@ using namespace ktt::db::test;
 namespace
 {
 
-// Takes "a database" without knowing whether it is local or remote (R2).
+// Takes "a database" without knowing whether it is local or remote: saves two results and reads them back.
 std::vector<ktt::KernelResult> SaveAndLoadThroughInterface(const ktt::db::IDatabase &db, const ktt::db::TuningInfo &info)
 {
     db.SaveResults(info, {MakeResult("kernel", 64, 3 * Millisecond), MakeResult("kernel", 128, 1 * Millisecond)});

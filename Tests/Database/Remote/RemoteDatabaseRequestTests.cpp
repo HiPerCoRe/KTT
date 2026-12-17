@@ -2,7 +2,10 @@
 
 #if defined(KTT_REMOTE_DATABASE)
 
-// R8.1: the requests RemoteDatabase sends and how it maps the responses, against a scripted fake HttpClient.
+// The requests RemoteDatabase sends and how it maps the responses, against a scripted fake HttpClient
+// (FakeHttpClient.h). No network: each test queues the responses the ktt-db server would give and then checks the
+// recorded requests (URL, headers, JSON body) and the value or exception RemoteDatabase returns. The file is split by
+// method: SaveResults, SimpleGetBestResults, GetBestResults and GetStatsForKernel.
 
 #include <cstdint>
 #include <functional>
@@ -38,13 +41,17 @@ using ktt::db::test::RecordedRequest;
 namespace
 {
 
+// The API key the tests pass in; a test checks that it never shows up in an exception message. The URLs are those of
+// the server this build talks to, because the tests use the public RemoteDatabase constructor.
 const std::string ApiKey = "kttak-secret-test-key";
 const std::string BaseUrl = RemoteDatabase::GetHost();
 const std::string AppUrl = BaseUrl + "/ktt-db/app";
 
+// A successful answer to POST /run. kernel_has_code is true, so SaveResults does not try to upload source code.
 const std::string SaveRunResponse = R"({"run_id":"0193a1f2-7c4e-7b3a-9d21-5e8f0c6a4b17","kernel_id":1,"space_id":2,)"
     R"("result_count":2,"realm_ids":["00000000-0000-4000-8000-000000000001"],"kernel_has_code":true})";
 
+// A FakeHttpClient and a RemoteDatabase that sends through it.
 struct Fixture
 {
     std::shared_ptr<FakeHttpClient> http = std::make_shared<FakeHttpClient>();
@@ -58,12 +65,14 @@ struct Fixture
         return RemoteDatabase(ApiKey, options, http);
     }
 
+    // All requests the database has sent so far.
     std::vector<RecordedRequest> Requests() const
     {
         return http->Requests();
     }
 };
 
+// The JSON body of a recorded request.
 json Body(const RecordedRequest &request)
 {
     return json::parse(request.body);
@@ -79,6 +88,7 @@ json ResultOut(const ktt::KernelResult &result, const ktt::OutputFormat format, 
         {"result", json::parse(ktt::db::ResultSerialization::SerializeResult(result, format, 0))}};
 }
 
+// A server answer listing one result per duration, in the given order, as the endpoints that return results give it.
 json ResultList(const std::vector<ktt::Nanoseconds> &durations)
 {
     json results = json::array();
@@ -90,6 +100,7 @@ json ResultList(const std::vector<ktt::Nanoseconds> &durations)
     return json{{"results", results}};
 }
 
+// The device of MakeTuningInfo() as the server returns it; another name makes it another model.
 json DeviceJson(const std::string &name = "Test CPU")
 {
     return json{{"name", name}, {"vendor", "Test Vendor"}, {"type", "CPU"}, {"compute_api", "cpp"},
@@ -97,6 +108,7 @@ json DeviceJson(const std::string &name = "Test CPU")
         {"cuda_compute_capability_major", nullptr}, {"cuda_compute_capability_minor", nullptr}};
 }
 
+// One run as GET .../space/{id}/run lists it.
 json RunJson(const std::string &id, const std::optional<std::string> &inputData = std::nullopt,
     const json &device = DeviceJson())
 {
@@ -106,6 +118,7 @@ json RunJson(const std::string &id, const std::optional<std::string> &inputData 
         {"time_unit", "milliseconds"}, {"created_at", "2026-11-06T10:00:00Z"}};
 }
 
+// `count` distinct run ids in text form.
 std::vector<std::string> RunIds(const size_t count)
 {
     std::vector<std::string> ids;
@@ -116,6 +129,7 @@ std::vector<std::string> RunIds(const size_t count)
     return ids;
 }
 
+// The body of one page of GET .../space/{id}/run with a run for each id.
 std::string RunPage(const std::vector<std::string> &ids)
 {
     json runs = json::array();
@@ -126,9 +140,12 @@ std::string RunPage(const std::vector<std::string> &ids)
     return json{{"runs", runs}}.dump();
 }
 
+// The answer of GET /kernel/{fingerprint}/space for the tuning problem of MakeTuningInfo() (kernel fingerprint 222),
+// and the path of that space, under which GetBestResults then asks for runs and results.
 const std::string SpaceFound = R"({"space_id":31,"kernel_id":14})";
 const std::string SpacePath = AppUrl + "/kernel/222/space/31";
 
+// The kernel durations of loaded results, in their order, to compare against an expected list.
 std::vector<ktt::Nanoseconds> Durations(const std::vector<ktt::KernelResult> &results)
 {
     std::vector<ktt::Nanoseconds> durations;
@@ -139,6 +156,8 @@ std::vector<ktt::Nanoseconds> Durations(const std::vector<ktt::KernelResult> &re
     return durations;
 }
 
+// The headers every request carries: the API key and a random (version 4) correlation id, plus the JSON content type
+// exactly when the request has a body.
 void RequireCommonHeaders(const RecordedRequest &request, const bool hasBody)
 {
     REQUIRE(request.Header("x-api-key") == ApiKey);
@@ -147,6 +166,7 @@ void RequireCommonHeaders(const RecordedRequest &request, const bool hasBody)
     REQUIRE(request.Header("content-type") == (hasBody ? std::optional<std::string>("application/json") : std::nullopt));
 }
 
+// The message of the KttException the function throws; the test fails when it throws none.
 std::string ExceptionText(const std::function<void()> &function)
 {
     try
@@ -165,7 +185,7 @@ std::string ExceptionText(const std::function<void()> &function)
 } // namespace
 
 // ---------------------------------------------------------------------------------------------------------------------
-// SaveResults (R4.1)
+// SaveResults: POST /run
 
 TEST_CASE("SaveResults posts the run with a UUIDv7 id and the documented body", "[Database][Remote]")
 {
@@ -425,7 +445,7 @@ TEST_CASE("The API key never appears in exception messages", "[Database][Remote]
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// SimpleGetBestResults (R4.2)
+// SimpleGetBestResults: POST /result/best
 
 TEST_CASE("SimpleGetBestResults posts the tuning info and the limit", "[Database][Remote]")
 {
@@ -534,7 +554,7 @@ TEST_CASE("SimpleGetBestResults maps error responses to exceptions", "[Database]
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// GetBestResults (R4.3)
+// GetBestResults: GET /kernel/{fingerprint}/space, then the runs of the space page by page and their results
 
 TEST_CASE("GetBestResults returns nothing for a limit of 0 and rejects a limit above 1000", "[Database][Remote]")
 {
@@ -553,6 +573,7 @@ TEST_CASE("GetBestResults returns nullopt for an unknown kernel or space", "[Dat
     Fixture fixture;
     const auto db = fixture.MakeDatabase();
     auto info = MakeTuningInfo();
+    // A fingerprint above the int64 range: the URL must carry it as an unsigned decimal number.
     info.spaceInfo.kernelFingerprint = 14695981039346656037ULL;
 
     fixture.http->EnqueueResponse(404, R"({"error":"space not found","code":"space_not_found"})");
@@ -580,6 +601,7 @@ TEST_CASE("A 404 is not found only with a ktt-db error body", "[Database][Remote
     for (const std::string &body : {std::string(), std::string("<html><body>404 Not Found</body></html>"),
         std::string(R"({"message":"not found"})")})
     {
+        // The 404 comes in turn from the space lookup, the run page, the result request and the statistics request.
         fixture.http->EnqueueResponse(404, body);
         REQUIRE(ExceptionText([&db, &query] { db.GetBestResults(query); }).find("HTTP 404") != std::string::npos);
 
@@ -856,7 +878,7 @@ TEST_CASE("GetBestResults merges the pages by kernel duration and trims to the l
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// GetStatsForKernel (R4.4)
+// GetStatsForKernel: GET /kernel/{fingerprint}/stats
 
 TEST_CASE("GetStatsForKernel maps the counts and 404", "[Database][Remote]")
 {

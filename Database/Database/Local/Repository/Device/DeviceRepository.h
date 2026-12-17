@@ -174,8 +174,8 @@ public:
     static std::optional<DeviceApi> GetDeviceApi(sqlite3* connection, const DeviceApi& deviceApi);
 
     /** @fn static std::optional<DeviceApi> GetDeviceApiBySimpleQuery(sqlite3* connection, const DeviceApi& deviceApi)
-     * Retrieves device API information. Equivalent to GetDeviceApi now that unset fields are stored as placeholders
-     * instead of NULL; kept for compatibility.
+     * Retrieves device API information with the same lookup as GetDeviceApi, which it calls. Unset fields are stored as
+     * placeholders, not NULL, so a plain equality match finds them.
      * @param connection SQLite database connection.
      * @param deviceApi Device API information to search for.
      * @return Optional DeviceApi if found, std::nullopt otherwise.

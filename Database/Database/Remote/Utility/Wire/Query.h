@@ -16,8 +16,7 @@ namespace ktt::db::wire
 {
 
 /** @struct ResultQueryRequest
- * The body of POST /result/query (ResultQueryRequest in ktt_db.json). The options have no "$", and count and distinct
- * are not sent.
+ * The body of POST /result/query. The options have no "$", and count and distinct are not sent.
  */
 struct ResultQueryRequest
 {
@@ -36,7 +35,7 @@ struct ResultQueryRequest
 };
 
 /** @struct ResultQueryRun
- * The run group of a result query item (ResultQueryRun in ktt_db.json).
+ * The run group of a result query item.
  */
 struct ResultQueryRun
 {
@@ -46,7 +45,7 @@ struct ResultQueryRun
 };
 
 /** @struct ResultQueryKernel
- * The kernel group of a result query item (ResultQueryKernel in ktt_db.json), without the id and name.
+ * The kernel group of a result query item, without the id and name.
  */
 struct ResultQueryKernel
 {
@@ -54,7 +53,7 @@ struct ResultQueryKernel
 };
 
 /** @struct ResultQueryItem
- * One result of the result query (ResultQueryItem in ktt_db.json), with the groups ResultQueryRequest::From selects.
+ * One result of the result query, with the groups ResultQueryRequest::From selects.
  */
 struct ResultQueryItem
 {
@@ -76,7 +75,7 @@ struct ResultQueryItem
 };
 
 /** @struct ResultQueryResponse
- * The response of POST /result/query (ResultQueryResponse in ktt_db.json), without the total.
+ * The response of POST /result/query, without the total.
  */
 struct ResultQueryResponse
 {

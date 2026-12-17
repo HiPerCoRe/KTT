@@ -25,10 +25,17 @@ public:
      */
     explicit CurlHttpClient(const RemoteDatabaseOptions &options);
 
+    /** @fn HttpResponse Send(std::string_view method, const std::string& url, const HttpHeaders& headers,
+     * const std::string& body) override
+     * See HttpClient::Send. Performs the request on a new libcurl easy handle with the timeouts and TLS settings of
+     * the options. A libcurl failure becomes an HttpTransportError that is retryable for connection errors and
+     * timeouts.
+     */
     HttpResponse Send(std::string_view method, const std::string &url, const HttpHeaders &headers,
         const std::string &body) override;
 
 private:
+    /// A copy of the options the client was created with; only the timeouts, verifyTls and caBundle are read.
     RemoteDatabaseOptions m_Options;
 };
 

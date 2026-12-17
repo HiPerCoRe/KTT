@@ -12,6 +12,8 @@ namespace ktt::db::test
 {
 
 // Sets (or unsets) an environment variable for the lifetime of the object and restores the original value afterwards.
+// A value of std::nullopt unsets the variable. Tests create one object per variable at the start of a scope, so the
+// process environment is back to what it was even when a REQUIRE fails. The remote API key file tests use it too.
 class ScopedEnvironmentVariable
 {
 public:

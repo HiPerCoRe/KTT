@@ -13,27 +13,29 @@ namespace ktt::db::wire
 {
 
 /** @struct BestResultsRequest
- * The body of POST /result/best (BestResultsRequest in ktt_db.json).
+ * The body of POST /result/best.
  */
 struct BestResultsRequest
 {
     TuningInfo tuningInfo;
+    /// Maximum number of results; RemoteDatabase checks it against the server's maximum before sending.
     uint32_t limit{};
 };
 
 /** @struct RunResultsRequest
- * The body of POST /kernel/{kernel_fingerprint}/space/{id}/result (RunResultsRequest in ktt_db.json): the best results of
- * the given runs.
+ * The body of POST /kernel/{kernel_fingerprint}/space/{id}/result: the best results of the given runs.
  */
 struct RunResultsRequest
 {
+    /// Sent as UUID strings.
     std::vector<uuid> runIds;
+    /// Maximum number of results in total; RemoteDatabase checks it against the server's maximum before sending.
     uint32_t limit{};
 };
 
 /** @struct ResultOut
- * A result read back (ResultOut in ktt_db.json). The payload stays JSON until ToKernelResult, which reads it in the
- * format and time unit of its run.
+ * A result read back. The payload stays JSON until ToKernelResult, which reads it in the format and time unit of its
+ * run.
  */
 struct ResultOut
 {
@@ -42,12 +44,14 @@ struct ResultOut
     TimeUnit timeUnit{TimeUnit::Nanoseconds};
     json result; ///< The payload, always a JSON object.
 
+    /** @fn KernelResult ToKernelResult() const
+     * Deserializes the payload with ResultSerialization::DeserializeResult in outputFormat and timeUnit.
+     */
     KernelResult ToKernelResult() const;
 };
 
 /** @struct ResultList
- * The response of POST /result/best and POST .../space/{id}/result (ResultList in ktt_db.json), in the server's
- * order.
+ * The response of POST /result/best and POST .../space/{id}/result, in the server's order.
  */
 struct ResultList
 {

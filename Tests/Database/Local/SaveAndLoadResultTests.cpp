@@ -2,6 +2,9 @@
 
 #if defined(KTT_DATABASE)
 
+// The basic round trip of the local Database: a saved result comes back with its kernel name, status, duration and
+// configuration. The database lives in an in-memory SQLite connection (":memory:").
+
 #include <Database/Local/Database.h>
 
 #include "../DatabaseTestHelpers.h"

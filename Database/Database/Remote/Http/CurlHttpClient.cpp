@@ -23,6 +23,7 @@ static CURLcode InitializeCurlOnce()
     return result;
 }
 
+// libcurl write callback: appends each received chunk of the response body to the std::string in target.
 static size_t AppendToString(char *data, size_t size, size_t count, void *target)
 {
     try
@@ -62,6 +63,8 @@ static bool IsRetryable(const CURLcode code)
     }
 }
 
+// curl_easy_setopt that throws a non-retryable HttpTransportError when libcurl rejects the option, e.g. one an older
+// libcurl does not know.
 template <typename Value>
 static void SetOption(CURL *handle, const CURLoption option, Value value)
 {
@@ -107,6 +110,8 @@ HttpResponse CurlHttpClient::Send(const std::string_view method, const std::stri
     std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> headerList(nullptr, &curl_slist_free_all);
     bool hasContentType = false;
 
+    // curl_slist_append returns null on failure and leaves the list as it was, so headerList keeps owning it until
+    // the extended list is returned.
     const auto appendHeader = [&headerList](const std::string &line) {
         curl_slist *extended = curl_slist_append(headerList.get(), line.c_str());
 
@@ -143,10 +148,12 @@ HttpResponse CurlHttpClient::Send(const std::string_view method, const std::stri
     SetOption(curl, CURLOPT_PROTOCOLS, static_cast<long>(CURLPROTO_HTTP | CURLPROTO_HTTPS));
 #endif
     SetOption(curl, CURLOPT_FOLLOWLOCATION, 0L);
+    // libcurl must not use signals (e.g. SIGALRM for DNS timeouts), which are unsafe when Send runs on several threads.
     SetOption(curl, CURLOPT_NOSIGNAL, 1L);
     SetOption(curl, CURLOPT_ERRORBUFFER, errorBuffer);
     SetOption(curl, CURLOPT_HTTPHEADER, headerList.get());
     SetOption(curl, CURLOPT_USERAGENT, userAgent.c_str());
+    // An empty string offers every compression libcurl was built with and decompresses the response transparently.
     SetOption(curl, CURLOPT_ACCEPT_ENCODING, "");
     SetOption(curl, CURLOPT_CONNECTTIMEOUT_MS, ToCurlMilliseconds(m_Options.connectTimeout));
     SetOption(curl, CURLOPT_TIMEOUT_MS, ToCurlMilliseconds(m_Options.requestTimeout));

@@ -2,6 +2,11 @@
 
 #if defined(KTT_DATABASE)
 
+// The benchmark, kernel and space names in the local Database. A kernel belongs to a benchmark, and its name and
+// benchmark are set once, when the kernel is created; later saves and SyncFrom keep them. The file also covers the
+// default kernel name (the compute API), the JSON form of KernelStats, and the refusal to open a file in the schema
+// without benchmarks. Most tests use their own in-memory SQLite connection and check the rows with plain SQL.
+
 #include <filesystem>
 #include <optional>
 #include <sqlite3.h>
@@ -278,6 +283,8 @@ TEST_CASE("Database sync keeps the benchmark of a kernel that already exists", "
 
 TEST_CASE("Database refuses a file written with the schema before benchmarks", "Database")
 {
+    // A tuning_source table marks a file written with the schema before benchmarks, in which kernels were stored in
+    // that table. The Database must refuse to open such a file, and the error names the table.
     InMemoryConnection connection;
     REQUIRE(sqlite3_exec(connection.handle, "CREATE TABLE tuning_source (id INTEGER PRIMARY KEY)", nullptr, nullptr,
         nullptr) == SQLITE_OK);

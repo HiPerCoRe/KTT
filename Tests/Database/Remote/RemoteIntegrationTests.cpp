@@ -2,7 +2,8 @@
 
 #if defined(KTT_REMOTE_DATABASE)
 
-// R8.4: against the ktt-db server this build talks to (RemoteDatabase::GetHost, by default
+// An end-to-end test of RemoteDatabase with libcurl, which saves results and reads them back over the network. It runs
+// against the ktt-db server this build talks to (RemoteDatabase::GetHost, by default
 // https://supercuda.fi.muni.cz:8443, which needs the FI MUNI VPN; another one is set with the premake option
 // --remote-database-host). Hidden (run it with: ./Tests "[integration]") and skipped unless KTT_DB_API_KEY is set. The
 // key needs the write permission. KTT_DB_CA_BUNDLE optionally names a CA bundle (PEM) for a server with a self-signed

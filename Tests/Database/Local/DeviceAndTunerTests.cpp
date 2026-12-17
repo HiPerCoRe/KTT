@@ -2,6 +2,11 @@
 
 #if defined(KTT_DATABASE)
 
+// How the local Database stores the device and the tuner of a run: the device rows (device, device_info, device_api)
+// and the tuner row are shared between runs where the values match, unset optional fields read back as unset, and
+// SyncFrom copies these values to another database. Most tests open their own in-memory SQLite connection so that they
+// can also check the stored rows with plain SQL; the sync test uses a temporary file.
+
 #include <optional>
 #include <sqlite3.h>
 #include <string>
@@ -213,7 +218,8 @@ TEST_CASE("Database unique indexes reject duplicate device rows with unset field
     InMemoryConnection connection;
     const ktt::db::Database db(connection.handle); // creates the schema
 
-    // Inserted with all optional columns left at their defaults, which previously were NULL and slipped past the index.
+    // Inserted with all optional columns left at their defaults. If those defaults were NULL, the unique index would
+    // treat each row as distinct (in SQLite NULL never equals NULL) and the duplicates would be accepted.
     const char *insertApi = "INSERT INTO device_api (compute_api_id) VALUES (4)";
     REQUIRE(sqlite3_exec(connection.handle, insertApi, nullptr, nullptr, nullptr) == SQLITE_OK);
     REQUIRE(sqlite3_exec(connection.handle, insertApi, nullptr, nullptr, nullptr) == SQLITE_CONSTRAINT);

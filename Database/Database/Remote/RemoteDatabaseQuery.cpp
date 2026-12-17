@@ -18,7 +18,7 @@ namespace
 
 using json = nlohmann::json;
 
-// The server's limits for $top and $skip (query.md, "Limits and safety").
+// The limits of the ktt-db server API for $top and $skip.
 constexpr uint64_t MaxTop = 1000;
 constexpr uint64_t MaxSkip = 100000;
 

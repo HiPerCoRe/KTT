@@ -13,7 +13,7 @@ namespace ktt::db
 
 /** @struct ResultQuery
  * Query for RemoteDatabase::QueryResults: an OData-style filter over every result the API key can see, the order and
- * one page. The filter language (fields, operators, literals and limits) is specified in the ktt-db docs, query.md.
+ * one page. The filter language (fields, operators, literals and limits) is the one of the ktt-db server API.
  */
 struct ResultQuery
 {

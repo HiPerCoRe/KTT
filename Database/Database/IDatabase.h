@@ -31,7 +31,7 @@ struct GetBestResultsQuery
 struct KernelStats
 {
     size_t spaceCount{}; ///< Number of tuning spaces for the kernel.
-    size_t deviceCount{}; ///< Number of unique devices used with the kernel.
+    size_t deviceCount{}; ///< Number of distinct device models (name, vendor and type) used with the kernel; one model seen with several drivers or compute APIs counts once.
     size_t runCount{}; ///< Total number of tuning runs for the kernel.
     size_t resultCount{}; ///< Total number of kernel results for the kernel.
     std::optional<std::string> name{}; ///< Name of the kernel: the one given when it was created, or its compute API's name (e.g. "CUDA"). std::nullopt only when the store returns none.
@@ -50,7 +50,9 @@ struct SaveOptions
 /** @class IDatabase
  * Common interface of the tuning result stores: the local SQLite Database and, when KTT is built with
  * --remote-database, the server-backed RemoteDatabase. Code that takes a const IDatabase& works with either.
- * Every failure throws KttException.
+ * Failures of the operations throw KttException, with two exceptions in the local Database: its constructors throw
+ * std::runtime_error when the file cannot be opened or was written with an older schema version, and a stored JSON
+ * result that cannot be parsed throws the exception of nlohmann::json.
  * Default arguments of virtual functions bind to the static type of the call, so every implementation uses the same
  * defaults as this interface (SaveOptions{} and a limit of 50).
  * Operations that exist on one implementation only, such as Database::SyncFrom, are not part of the interface.

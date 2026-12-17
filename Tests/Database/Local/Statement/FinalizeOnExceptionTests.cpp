@@ -2,6 +2,9 @@
 
 #if defined(KTT_DATABASE)
 
+// Statement releases its prepared SQLite statement in its destructor, so an exception thrown while a statement is in
+// use does not leave it open. Runs against the in-memory connection of StatementTestHelpers.h.
+
 #include <stdexcept>
 #include <string>
 

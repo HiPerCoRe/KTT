@@ -17,6 +17,7 @@ std::string GetComputeApiDisplayName(const ComputeApi computeApi)
         return "C++";
     }
 
+    // Reached only for a value outside the enum, which casting a stored integer to ComputeApi can produce.
     return "Unknown";
 }
 

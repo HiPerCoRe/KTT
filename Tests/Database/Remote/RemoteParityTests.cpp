@@ -3,8 +3,9 @@
 // Needs both databases: built with --database and --remote-database.
 #if defined(KTT_REMOTE_DATABASE) && defined(KTT_DATABASE)
 
-// R8.2: the same saves and reads on the local Database and on a RemoteDatabase backed by an in-memory fake ktt-db
-// server must give the same answers.
+// The same saves and reads on the local Database and on a RemoteDatabase backed by an in-memory fake ktt-db server
+// (FakeKttDbServer.h) must give the same answers. The tests save one scenario into both databases, ask both the same
+// queries and compare what a caller sees of the results.
 
 #include <cstdint>
 #include <filesystem>
@@ -33,17 +34,21 @@ using ktt::db::test::Millisecond;
 namespace
 {
 
+// The two databases under comparison: a local in-memory SQLite database and a RemoteDatabase whose requests are
+// answered by a FakeKttDbServer.
 struct Pair
 {
     std::shared_ptr<FakeKttDbServer> server = std::make_shared<FakeKttDbServer>(ktt::db::RemoteDatabase::GetHost());
     ktt::db::Database local{std::filesystem::path(":memory:")};
     ktt::db::RemoteDatabase remote{"kttak-parity", {}, server};
 
+    // Both databases through the common interface, local first.
     std::vector<const IDatabase *> Both() const
     {
         return {&local, &remote};
     }
 
+    // Saves the same run into both databases.
     void Save(const ktt::db::TuningInfo &info, const std::vector<ktt::KernelResult> &results,
         const ktt::OutputFormat format = ktt::OutputFormat::JSON) const
     {
@@ -52,7 +57,8 @@ struct Pair
     }
 };
 
-// What a caller can see of a result.
+// What a caller can see of a result. Results are compared through this view, because loaded KernelResult objects
+// carry no comparison of their own.
 struct View
 {
     std::string kernel;
@@ -67,11 +73,13 @@ struct View
     }
 };
 
+// Lets Catch2 print the views when a comparison fails.
 std::ostream &operator<<(std::ostream &stream, const View &view)
 {
     return stream << view.kernel << " " << view.duration << "/" << view.totalDuration << " " << view.configuration;
 }
 
+// The views of loaded results, in their order; the second overload keeps a nullopt ("tuning problem not found").
 std::vector<View> Views(const std::vector<ktt::KernelResult> &results)
 {
     std::vector<View> views;
@@ -90,6 +98,7 @@ std::optional<std::vector<View>> Views(const std::optional<std::vector<ktt::Kern
     return Views(*results);
 }
 
+// A CUDA GPU with the given name and compute capability.
 ktt::db::DeviceInfo CudaDevice(const std::string &name, const uint32_t major, const uint32_t minor)
 {
     ktt::db::DeviceInfo device;
@@ -103,6 +112,7 @@ ktt::db::DeviceInfo CudaDevice(const std::string &name, const uint32_t major, co
     return device;
 }
 
+// An OpenCL GPU of another vendor than the CUDA devices.
 ktt::db::DeviceInfo OpenClDevice()
 {
     ktt::db::DeviceInfo device;
@@ -115,6 +125,7 @@ ktt::db::DeviceInfo OpenClDevice()
     return device;
 }
 
+// The tuning problem of MakeTuningInfo() run on another device, optionally with input data.
 ktt::db::TuningInfo WithDevice(ktt::db::DeviceInfo device, const std::optional<std::string> &input = std::nullopt)
 {
     auto info = MakeTuningInfo();

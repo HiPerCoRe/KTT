@@ -194,12 +194,6 @@ protected:
     void InitKernelDefault(const std::string &kernelFunctionName, const std::string &kernelName,
                            const ktt::DimensionVector &ndRangeDimensions, const std::vector<ktt::ArgumentId> &arguments);
 
-    /** @fn Saves the results of offline tuning. By default writes Output.xml and Output.json. May be overriden to save
-      * the results in additional formats; call ExampleBase::SaveTuningResults(results) to keep the default files.
-      * @param results Results returned by the tuner.
-      */
-    virtual void SaveTuningResults(const std::vector<ktt::KernelResult>& results);
-
 private:
     bool m_useFastMath = false;
     bool m_useOpenMP = false;

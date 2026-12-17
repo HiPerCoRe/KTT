@@ -2,8 +2,10 @@
 
 #if defined(KTT_REMOTE_DATABASE)
 
-// R6, R8.1, R8.3: RemoteDatabase::SaveSourceCode and the automatic upload after SaveResults, against a scripted fake
-// HttpClient.
+// RemoteDatabase::SaveSourceCode and the automatic upload after SaveResults, against a scripted fake HttpClient
+// (FakeHttpClient.h). SaveSourceCode sends the kernel's source definitions with PUT /kernel/{fingerprint}/code; before
+// the request it checks that the definitions have the given kernel fingerprint and fit the server's limits. SaveResults
+// uploads the code on its own when the server answers that it does not have it, and a failed upload is only logged.
 
 #include <cstddef>
 #include <fstream>
@@ -56,8 +58,11 @@ const std::string SourceB = "__global__ void b(float* x) { x[0] = 2.0f; }\n";
 // The fingerprint of [SourceA, SourceB] (the "two_ab" test vector).
 constexpr size_t FingerprintAB = 16551293918983522932ULL;
 
+// A successful answer to the code upload.
 const std::string CodeResponse = R"({"kernel_id":1,"definition_count":2})";
 
+// A successful answer to POST /run with the given kernel_has_code value as JSON text ("true" or "false"); nullptr
+// leaves the field out, as a server that does not report it would.
 std::string SaveRunResponse(const char *kernelHasCode)
 {
     return std::string(R"({"run_id":"0193a1f2-7c4e-7b3a-9d21-5e8f0c6a4b17","kernel_id":1,"space_id":2,)")
@@ -65,6 +70,8 @@ std::string SaveRunResponse(const char *kernelHasCode)
         + (kernelHasCode != nullptr ? std::string(R"(,"kernel_has_code":)") + kernelHasCode : std::string()) + "}";
 }
 
+// A FakeHttpClient and a RemoteDatabase that sends through it. The provider is what SaveResults asks for the code it
+// uploads; without one it uploads nothing. Retries are off by default, so every queued response answers one request.
 struct Fixture
 {
     std::shared_ptr<FakeHttpClient> http = std::make_shared<FakeHttpClient>();
@@ -77,6 +84,7 @@ struct Fixture
         return RemoteDatabase(ApiKey, options, http);
     }
 
+    // All requests the database has sent so far.
     std::vector<RecordedRequest> Requests() const
     {
         return http->Requests();
@@ -100,6 +108,7 @@ public:
         ktt::Logger::GetLogger().SetLoggingLevel(m_Level);
     }
 
+    // Everything logged since the capture started.
     std::string Text() const
     {
         return m_Stream.str();
@@ -110,11 +119,13 @@ private:
     ktt::LoggingLevel m_Level;
 };
 
+// Two valid definitions whose kernel fingerprint is FingerprintAB.
 std::vector<SourceDefinition> DefinitionsAB()
 {
     return {{"a", SourceA}, {"b", SourceB}};
 }
 
+// A tuning problem whose kernel is the one of DefinitionsAB().
 ktt::db::TuningInfo TuningInfoAB()
 {
     auto info = MakeTuningInfo();
@@ -122,11 +133,13 @@ ktt::db::TuningInfo TuningInfoAB()
     return info;
 }
 
+// The URL the code of the kernel with the given fingerprint is uploaded to.
 std::string CodeUrl(const size_t fingerprint)
 {
     return AppUrl + "/kernel/" + std::to_string(fingerprint) + "/code";
 }
 
+// The message of the KttException the function throws; the test fails when it throws none.
 std::string ExceptionText(const std::function<void()> &function)
 {
     try
@@ -148,6 +161,7 @@ std::string RejectionText(const RemoteDatabase &db, const std::vector<SourceDefi
     return ExceptionText([&] { db.SaveSourceCode(GetKernelFingerprint(definitions), definitions); });
 }
 
+// Whether `part` occurs in `text`.
 bool Contains(const std::string &text, const std::string &part)
 {
     return text.find(part) != std::string::npos;
@@ -156,7 +170,7 @@ bool Contains(const std::string &text, const std::string &part)
 } // namespace
 
 // ---------------------------------------------------------------------------------------------------------------------
-// SaveSourceCode (R6.1)
+// SaveSourceCode: PUT /kernel/{fingerprint}/code
 
 TEST_CASE("SaveSourceCode puts the definitions in their order", "[Database][Remote][SourceCode]")
 {
@@ -466,7 +480,7 @@ TEST_CASE("The kernel fingerprint of SaveSourceCode is the one of the test vecto
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The upload after SaveResults (R4.1.8, R6.3)
+// The upload after SaveResults
 
 TEST_CASE("SaveResults uploads the code when the server has none", "[Database][Remote][SourceCode]")
 {

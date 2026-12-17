@@ -1,8 +1,10 @@
 #include <catch.hpp>
 
-// The space fingerprint of a tuning space written by hand: it does not depend on the order in which the values of a
-// parameter are listed, and a tuning space whose values are listed in ascending order has the fingerprint it had
-// before the values were ordered. Not remote-specific: the fingerprint is KTT's, so this runs in every build.
+// The space fingerprint (ConfigurationTree::GetConfigurationFingerprint) of tuning spaces written by hand. It does not
+// depend on the order in which the values of a parameter or the constraints are listed, it changes when the set of
+// configurations changes, and for values listed in ascending order it equals fixed numbers. The tests build the
+// configuration tree directly, without a kernel or a device. Not remote-specific: the fingerprint is KTT's, so this
+// runs in every build.
 
 #include <cstddef>
 #include <cstdint>
@@ -22,13 +24,15 @@ namespace
 
 using Values = std::vector<ktt::ParameterValue>;
 
+// The values of an unsigned integer parameter, the most common kind in the tests below.
 Values Unsigned(const std::vector<uint64_t>& values)
 {
     return Values(values.cbegin(), values.cend());
 }
 
-// One group of parameters with at most one constraint over all of them. The parameters are given in the order of
-// their names, as a kernel keeps them.
+// One group of parameters and the constraints added with Constrain, which refer to parameters by their index in the
+// constructor's list. The parameters are given in the order of their names, as a kernel keeps them. BuildTree
+// builds the configuration tree of the group and Fingerprint returns its space fingerprint.
 struct Space
 {
     explicit Space(const std::vector<std::pair<std::string, Values>>& parameters)
@@ -81,6 +85,7 @@ struct Space
     std::vector<std::unique_ptr<ktt::KernelConstraint>> m_Constraints;
 };
 
+// A constraint over two parameters: keeps the configurations in which the first value is smaller than the second.
 bool FirstIsSmaller(const std::vector<uint64_t>& values)
 {
     return values[0] < values[1];
@@ -194,7 +199,9 @@ TEST_CASE("Space fingerprint does not depend on how the constraints are written"
 
 TEST_CASE("Space fingerprint of values in ascending order is the one from before the values were ordered", "[SpaceFingerprint]")
 {
-    // Computed with the walk that hashed the index of a value (branch ab/database/iter-01 at e63be2d9).
+    // The walk over the tree hashes the rank of each value among the values of its parameter. For values listed in
+    // ascending order the rank equals the index in the list, so these numbers are also what a walk hashing the index
+    // gives. Fixing them makes sure that fingerprints already stored in a database keep matching.
     const Space plain({{"A", Unsigned({8, 16, 32, 64})}, {"B", Unsigned({1, 2})}});
     REQUIRE(plain.Fingerprint() == 10958339871431978283ull);
 

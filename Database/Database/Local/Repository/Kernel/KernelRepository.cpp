@@ -15,6 +15,7 @@ Kernel KernelRepository::CreateKernel(sqlite3* connection, const Kernel& kernel)
         VALUES (?, ?, ?)
     )");
 
+    // The fingerprint is stored as decimal text, because a size_t can exceed SQLite's signed 64-bit INTEGER.
     statement.BindText(1, std::to_string(kernel.kernelFingerprint));
     statement.BindOptionalText(2, kernel.name);
     statement.BindInt64(3, static_cast<int64_t>(kernel.benchmarkId));
@@ -63,6 +64,8 @@ Kernel KernelRepository::GetOrCreateKernel(sqlite3* connection, const size_t ker
     return CreateKernel(connection, kernel);
 }
 
+// One row of correlated subqueries over the kernel's spaces, runs and results. device_count counts distinct device
+// models (device_info rows), so one model seen with several drivers or APIs counts once.
 std::optional<KernelStats> KernelRepository::GetStatsForKernel(sqlite3* connection, const size_t kernelFingerprint)
 {
     Statement statement(connection, R"(

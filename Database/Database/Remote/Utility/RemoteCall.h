@@ -41,6 +41,7 @@ std::optional<nlohmann::json> CallRemote(const RemoteClient &client, const std::
  */
 struct PredicateError
 {
+    /// The exception the predicate threw, as captured by std::current_exception.
     std::exception_ptr error;
 };
 

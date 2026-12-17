@@ -10,7 +10,7 @@ namespace ktt::db::wire
 {
 
 /** @struct SourceDefinitionIn
- * One kernel definition's source code (SourceDefinitionIn in ktt_db.json).
+ * One kernel definition's source code.
  */
 struct SourceDefinitionIn
 {
@@ -19,12 +19,15 @@ struct SourceDefinitionIn
 };
 
 /** @struct SaveSourceCodeRequest
- * The body of PUT /kernel/{kernel_fingerprint}/code (SaveSourceCodeRequest in ktt_db.json).
+ * The body of PUT /kernel/{kernel_fingerprint}/code.
  */
 struct SaveSourceCodeRequest
 {
     std::vector<SourceDefinitionIn> definitions;
 
+    /** @fn static SaveSourceCodeRequest From(const std::vector<SourceDefinition>& definitions)
+     * Copies each definition's name and source unchanged, in the given order.
+     */
     static SaveSourceCodeRequest From(const std::vector<SourceDefinition> &definitions);
 };
 

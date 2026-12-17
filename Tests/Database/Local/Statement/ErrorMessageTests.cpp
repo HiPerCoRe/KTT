@@ -2,6 +2,9 @@
 
 #if defined(KTT_DATABASE)
 
+// The KttException that Statement throws when SQLite fails names the SQL (with its whitespace collapsed to one line)
+// and repeats SQLite's own message. Runs against the in-memory connection of StatementTestHelpers.h.
+
 #include <string>
 
 #include <Api/KttException.h>
@@ -39,6 +42,7 @@ TEST_CASE("Statement error messages name the failing SQL", "Database")
         insert.BindText(1, "duplicate");
         insert.Execute();
         insert.Reset();
+        // A second row with the same name breaks the UNIQUE constraint of the `item` table.
         insert.BindText(1, "duplicate");
 
         try

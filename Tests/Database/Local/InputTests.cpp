@@ -2,6 +2,10 @@
 
 #if defined(KTT_DATABASE)
 
+// The input data of a run (TuningInfo::inputData) in the local Database. An input is stored once per benchmark in
+// tuning_input and runs refer to it. The tests also cover filtering runs by their input and how SyncFrom moves inputs
+// between databases. Each database lives in its own in-memory SQLite connection, which the test reads with plain SQL.
+
 #include <functional>
 #include <optional>
 #include <sqlite3.h>
@@ -32,6 +36,7 @@ struct InMemoryConnection
     }
 };
 
+// Runs a query returning a single integer (e.g. a COUNT).
 int64_t QueryInt(sqlite3 *connection, const std::string &sql)
 {
     sqlite3_stmt *stmt = nullptr;
@@ -42,6 +47,7 @@ int64_t QueryInt(sqlite3 *connection, const std::string &sql)
     return value;
 }
 
+// Runs a query returning a single text value; std::nullopt when the value is NULL.
 std::optional<std::string> QueryOptionalText(sqlite3 *connection, const std::string &sql)
 {
     sqlite3_stmt *stmt = nullptr;
@@ -63,6 +69,8 @@ std::optional<std::string> BenchmarkOfInput(sqlite3 *connection, const std::stri
         "ON tuning_benchmark.id = tuning_input.benchmark_id WHERE tuning_input.value = '" + value + "'");
 }
 
+// Two tuning problems that differ from MakeTuningInfo() and from each other in the kernel fingerprint and the device
+// (CUDA and OpenCL). Saved under the same benchmark name, they are two kernels of one benchmark.
 ktt::db::TuningInfo CudaTuningInfo()
 {
     auto info = MakeTuningInfo();

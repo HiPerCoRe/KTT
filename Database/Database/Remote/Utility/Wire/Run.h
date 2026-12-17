@@ -15,8 +15,8 @@ namespace ktt::db::wire
 {
 
 /** @struct ResultSize
- * The thread sizes one kernel function of a result was launched with (ResultSize in ktt_db.json): the kernel function,
- * global size and local size of one ComputationResult.
+ * The thread sizes one kernel function of a result was launched with: the kernel function, global size and local size
+ * of one ComputationResult.
  */
 struct ResultSize
 {
@@ -26,12 +26,13 @@ struct ResultSize
 };
 
 /** @struct ResultIn
- * One result of a saved run (ResultIn in ktt_db.json). The payload is the result serialized by ResultSerialization.
+ * One result of a saved run. The payload is the result serialized by ResultSerialization.
  */
 struct ResultIn
 {
     Nanoseconds duration{};
     Nanoseconds totalDuration{};
+    /// Always "ok": SaveRunRequest::From sends only successful results.
     std::string status{"ok"};
     Configuration configuration;
     std::vector<ResultSize> sizes; ///< One entry per ComputationResult of the kernel result, in its order.
@@ -45,7 +46,7 @@ struct ResultIn
 };
 
 /** @struct SaveRunRequest
- * The body of POST /run (SaveRunRequest in ktt_db.json).
+ * The body of POST /run.
  */
 struct SaveRunRequest
 {
@@ -67,8 +68,8 @@ struct SaveRunRequest
 };
 
 /** @struct SaveRunResponse
- * The response to POST /run (SaveRunResponse in ktt_db.json), of which only kernel_has_code is read. Read leniently:
- * the results are saved by then, so a missing or malformed kernel_has_code is std::nullopt rather than an error.
+ * The response to POST /run, of which only kernel_has_code is read. Read leniently: the results are saved by then, so a
+ * missing or malformed kernel_has_code is std::nullopt rather than an error.
  */
 struct SaveRunResponse
 {

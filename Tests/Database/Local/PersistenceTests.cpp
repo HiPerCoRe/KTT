@@ -2,6 +2,9 @@
 
 #if defined(KTT_DATABASE)
 
+// The local Database keeps its results in a SQLite file: what one instance saves, a later instance opened on the same
+// file reads back. The test works with a temporary file in the system temp directory and deletes it afterwards.
+
 #include <Database/Local/Database.h>
 
 #include "../DatabaseTestHelpers.h"

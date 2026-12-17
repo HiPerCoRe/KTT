@@ -38,6 +38,7 @@ public:
 
     /** Wait before the first retry; it doubles with each further retry, up to MaxBackoff. */
     static constexpr std::chrono::milliseconds InitialBackoff{250};
+    /** Upper bound of the wait between two attempts. */
     static constexpr std::chrono::milliseconds MaxBackoff{8000};
 
     /** @fn RemoteClient(std::string baseUrl, std::string apiKey, uint32_t maxRetries, std::shared_ptr<HttpClient>
@@ -95,10 +96,15 @@ public:
     static bool IsRetryableResponse(const HttpResponse &response);
 
 private:
+    /// Validated server root, without a trailing slash.
     std::string m_BaseUrl;
+    /// Validated API key, sent as x-api-key and removed from messages by Redact.
     std::string m_ApiKey;
+    /// Additional attempts for RetryPolicy::Idempotent requests.
     uint32_t m_MaxRetries;
+    /// Sends the requests; never null. Ownership is shared with whoever passed it in.
     std::shared_ptr<HttpClient> m_HttpClient;
+    /// Waits between attempts; never empty.
     Sleeper m_Sleeper;
 };
 

@@ -16,11 +16,15 @@ class FingerprintUtility
 {
 public:
     static std::size_t GetFingerprintOfParameters(const std::set<KernelParameter> &params);
+
+    // The kernel fingerprint (TuningSpaceInfo::kernelFingerprint): the source of each definition is hashed and the
+    // hashes are combined by GetFingerprintOfSourceHashes. The names of the definitions are not part of it.
     static std::size_t GetFingerprintOfDefinitions(const std::vector<const KernelDefinition *> &definitions);
 
     // The kernel fingerprint from the hashes of the sources of the definitions. The hashes are sorted and combined in
     // that order, so the fingerprint does not depend on the order of the definitions. Every hash is kept: the same
-    // source twice gives another fingerprint than once.
+    // source twice gives another fingerprint than once. The remote database client calls it to compute the fingerprint
+    // of source code it uploads, for which it has no KernelDefinition.
     static std::size_t GetFingerprintOfSourceHashes(std::vector<std::size_t> hashes);
 
     static std::size_t HashString(std::string_view value);

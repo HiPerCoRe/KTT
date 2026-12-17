@@ -2,6 +2,9 @@
 
 #if defined(KTT_DATABASE) && !defined(_MSC_VER)
 
+// The default location of the local database file when XDG_DATA_HOME is set: XDG_DATA_HOME/ktt/ktt.db. The test points
+// the variable at a temporary directory and removes the directory afterwards.
+
 #include <filesystem>
 
 #include <Database/Local/Database.h>

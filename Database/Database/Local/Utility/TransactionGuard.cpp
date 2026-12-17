@@ -9,6 +9,8 @@ namespace ktt::db
 TransactionGuard::TransactionGuard(sqlite3* connection) : Connection(connection)
 {
     char* errorMessage = nullptr;
+    // A plain BEGIN is deferred: SQLite takes the write lock at the first write. Transactions do not nest, so a second
+    // guard on a connection that is already in a transaction fails here.
     if (sqlite3_exec(Connection, "BEGIN", nullptr, nullptr, &errorMessage) != SQLITE_OK)
     {
         const std::string error = errorMessage != nullptr ? errorMessage : "unknown error";
@@ -19,6 +21,7 @@ TransactionGuard::TransactionGuard(sqlite3* connection) : Connection(connection)
 
 TransactionGuard::~TransactionGuard()
 {
+    // The result of the ROLLBACK is ignored, because a destructor must not throw.
     if (!Committed)
         sqlite3_exec(Connection, "ROLLBACK", nullptr, nullptr, nullptr);
 }

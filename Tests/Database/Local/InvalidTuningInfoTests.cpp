@@ -2,6 +2,9 @@
 
 #if defined(KTT_DATABASE)
 
+// The local Database checks the TuningInfo before it writes anything and throws a KttException for an incomplete one.
+// The database lives in an in-memory SQLite connection.
+
 #include <Database/Local/Database.h>
 
 #include "../DatabaseTestHelpers.h"

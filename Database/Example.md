@@ -28,27 +28,32 @@ and skips it.
 
 ### Open the database
 
-Always needed. The default constructor uses `~/.local/share/ktt/ktt.db` on Linux (`$XDG_DATA_HOME/ktt/ktt.db` when set) and
-`%LOCALAPPDATA%\ktt\ktt.db` on Windows,
-creating the directory and schema if needed:
+Always needed. The example opens the file given with `--db`, or the default
+database when the option is missing. The default constructor uses
+`~/.local/share/ktt/ktt.db` on Linux (`$XDG_DATA_HOME/ktt/ktt.db` when set) and
+`%LOCALAPPDATA%\ktt\ktt.db` on Windows, creating the directory and schema if
+needed:
 
 ```cpp
-const ktt::db::Database db;
+const ktt::db::Database db = m_dbPath.empty()
+    ? ktt::db::Database()
+    : ktt::db::Database(m_dbPath);
 ```
 
-For a custom location, pass a filesystem path instead; an already-open
-`sqlite3` connection can also be adopted.
+An already-open `sqlite3` connection can also be adopted.
 
-Shown in the remote variant,
+To store the results on a ktt-db server instead, build with `--remote-database`
+and open a `RemoteDatabase`, as the remote variant
 [/Examples/Database/CoulombSum3dRemote/CoulombSum3dRemote.cpp](../Examples/Database/CoulombSum3dRemote/CoulombSum3dRemote.cpp)
-(it also uses `GetStatsForKernel`, the remote-only `QueryResults` and the source code upload): to store the results on a ktt-db server instead,
-build with `--remote-database` and open a `RemoteDatabase` with an API key from
-the web app's settings, given by the application or read from the file `api-key`
-next to the default local database. The server is fixed at build time
-(`--remote-database-host`, default `https://supercuda.fi.muni.cz:8443`, reachable only on the FI MUNI VPN). The key decides the realms; see
-[README.md](README.md#remote-database). The rest of the example works the same
-with it, apart from the differences listed there (for example, `SyncFrom` is
-local only, and a limit above 1000 throws).
+does. It needs an API key from the web app's settings, given by the application
+or read from the file `api-key` next to the default local database. The server
+is fixed at build time (`--remote-database-host`, default
+`https://supercuda.fi.muni.cz:8443`, reachable only on the FI MUNI VPN). The key
+decides the realms; see [README.md](README.md#remote-database). The rest of the
+example works the same with it, apart from the differences listed there (for
+example, `SyncFrom` is local only, and a limit above 1000 throws). The remote
+variant also uses `GetStatsForKernel`, the remote-only `QueryResults` and the
+source code upload.
 
 ```cpp
 #include <Database/Remote/RemoteDatabase.h>
@@ -71,7 +76,7 @@ tuning-space info and device info. Lookups do not need a benchmark name, so
 the example uses it as it is:
 
 ```cpp
-const auto tuningInfo = m_tuner.GetDatabaseTuningInfo(m_kernel);
+const auto tuningInfo = m_tuner->GetDatabaseTuningInfo(m_kernel);
 ```
 
 ## Get stored results
@@ -116,19 +121,25 @@ else
 ```
 
 Loading reads the stored durations in the time unit the results were saved
-with, so the loaded durations are right whatever unit `m_tuner.SetTimeUnit` sets
+with, so the loaded durations are right whatever unit `Tuner::SetTimeUnit` sets
 when loading (see [README.md](README.md#time-unit)).
 
 A retrieved `KernelResult` can be turned back into a configuration and executed
 directly, avoiding a full tuning sweep when a good config is already known.
-Running a configuration is a KTT operation (`m_tuner.Run`), not a database one —
-the database only supplies the configuration:
+Running a configuration is a KTT operation (`Tuner::Run`), not a database one —
+the database only supplies the configuration. With profiling on, one `Run` is
+one profiling pass, so the example repeats it until no pass remains:
 
 ```cpp
 if (simpleResults && !simpleResults->empty())
 {
     const auto bestConfig = simpleResults->front().GetConfiguration();
-    const auto bestResult = m_tuner.Run(m_kernel, bestConfig, {});
+    ktt::KernelResult bestResult;
+    do
+    {
+        bestResult = m_tuner->Run(m_kernel, bestConfig, {});
+    }
+    while (bestResult.HasRemainingProfilingRuns());
     std::cout << "Re-ran best known configuration: "
               << bestResult.GetTotalDuration() << " ns" << std::endl;
 }
@@ -136,7 +147,7 @@ if (simpleResults && !simpleResults->empty())
 
 ## Tune and save the results
 
-The results you save come from a tuning run. Tuning (`m_tuner.Tune`) is a KTT
+The results you save come from a tuning run. Tuning (`Tuner::Tune`) is a KTT
 operation, not part of the database — `SaveResults` simply persists the results
 it produced, so a tuning run must happen first. `inputData` attaches free-form
 input data, stored once per benchmark and shared by its kernels (later
@@ -149,30 +160,22 @@ name, so the name of the compute API (`CUDA`, `OpenCL`, `Vulkan` or `C++`) is
 stored for it:
 
 ```cpp
-const auto results = m_tuner.Tune(m_kernel, std::move(m_config->stopCondition),
-                                  m_config->preciseParams);
+const auto results = m_tuner->Tune(m_kernel, std::move(m_stopCondition), m_preciseParams);
 
-auto save = m_tuner.GetDatabaseTuningInfo(m_kernel);
+auto save = m_tuner->GetDatabaseTuningInfo(m_kernel);
 save.spaceInfo.benchmarkName = BenchmarkName;
-save.inputData = "atoms=" + std::to_string(m_numberOfAtoms)
-               + ";gridSize=" + std::to_string(m_gridWidth);
+save.inputData = GetInputData();   // "atoms=<count>;gridSize=<width>"
 db.SaveResults(save, results, {ktt::OutputFormat::JSON, 2});
 ```
 
-The trailing `{ktt::OutputFormat::JSON, 2}` is the `SaveOptions`. Its two
-fields — the output format and the JSON indentation — look like this:
-
-```json
-{
-  "format": "JSON",
-  "indent": 2
-}
-```
+The trailing `{ktt::OutputFormat::JSON, 2}` is the `SaveOptions`: the output
+format (`JSON`, `JSON_T4` or `XML`) and the JSON indentation. These two values
+are the defaults, so `db.SaveResults(save, results)` stores the same.
 
 ### Name the kernel and the tuning space
 
-Not exercised by the example. Before saving, the kernel and the tuning space can
-be given a human-readable name. Both are optional and unset by default; a kernel
+The local example sets neither name; the remote example names its tuning space.
+Before saving, the kernel and the tuning space can be given a human-readable name. Both are optional and unset by default; a kernel
 without a name gets the name of its compute API:
 
 ```cpp
@@ -232,26 +235,21 @@ From [Database/Local/Database.h](Database/Local/Database.h):
 
 ### Reading stats for a kernel
 
-Not exercised by the example, but shown in [README.md](README.md):
+Not used by the local example; the remote example prints the stats like this:
 
 ```cpp
-const auto stats = db.GetStatsForKernel(tuningInfo.spaceInfo.kernelFingerprint);
-if (stats)
+if (const auto stats = db.GetStatsForKernel(tuningInfo.spaceInfo.kernelFingerprint))
 {
-    const nlohmann::json statsJson = *stats;
-    std::cout << statsJson.dump(2) << std::endl;
+    std::cout << "Server has " << stats->runCount << " run(s) with " << stats->resultCount
+              << " result(s) of this kernel (" << stats->name.value_or("unnamed") << " in benchmark "
+              << stats->benchmarkName << ") on " << stats->deviceCount << " device(s)." << std::endl;
+}
+else
+{
+    std::cout << "Server has no runs of this kernel yet." << std::endl;
 }
 ```
 
-The JSON holds the counts, the kernel name and the benchmark name:
-
-```json
-{
-  "benchmarkName": "CoulombSum3d",
-  "deviceCount": 1,
-  "name": "CUDA",
-  "resultCount": 120,
-  "runCount": 3,
-  "spaceCount": 1
-}
-```
+`KernelStats` holds the counts `spaceCount`, `deviceCount` (distinct device
+models), `runCount` and `resultCount`, the kernel name in `name` and the
+benchmark name in `benchmarkName`. `std::nullopt` means the kernel is not stored.

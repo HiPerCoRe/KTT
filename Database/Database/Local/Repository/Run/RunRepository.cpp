@@ -107,6 +107,8 @@ bool RunRepository::RunExists(sqlite3* connection, const uuid& guid)
     return statement.Step();
 }
 
+// Everything needed to recreate a run elsewhere, ordered by row id so that pages are stable. The input is joined with
+// LEFT JOIN because a run's input is optional; its value and description are then NULL.
 std::vector<RunSyncRecord> RunRepository::GetRuns(sqlite3* connection, size_t offset, size_t limit)
 {
     Statement statement(connection,
@@ -124,6 +126,7 @@ std::vector<RunSyncRecord> RunRepository::GetRuns(sqlite3* connection, size_t of
         "ORDER BY tuning_run.id ASC "
         "LIMIT ? OFFSET ?");
 
+    // A limit of 0 reads every run: SQLite treats a negative LIMIT as no limit, and the offset is then dropped.
     const int64_t limitValue = limit == 0 ? -1 : static_cast<int64_t>(limit);
     const int64_t offsetValue = limit == 0 ? 0 : static_cast<int64_t>(offset);
     statement.BindInt64(1, limitValue);
@@ -136,6 +139,7 @@ std::vector<RunSyncRecord> RunRepository::GetRuns(sqlite3* connection, size_t of
         RunSyncRecord row{};
         row.runId = statement.GetSizeT(0);
         row.guid = statement.GetUuid(1);
+        // Fingerprints are stored as decimal text (see Schema.cpp) and parsed back into size_t.
         row.kernelFingerprint = static_cast<size_t>(std::stoull(statement.GetText(2)));
         row.kernelName = statement.GetOptionalText(3);
         row.benchmarkName = statement.GetText(4);
@@ -155,6 +159,8 @@ std::vector<RunSyncRecord> RunRepository::GetRuns(sqlite3* connection, size_t of
     return runs;
 }
 
+// The space's runs with their device and input, ordered by row id so that pages are stable. LEFT JOIN keeps runs
+// without input data.
 std::vector<RunQueryResult> RunRepository::GetRunsBySpaceId(
     sqlite3* connection, size_t spaceId, size_t offset, size_t limit
 )
@@ -170,6 +176,7 @@ std::vector<RunQueryResult> RunRepository::GetRunsBySpaceId(
         "LIMIT ? OFFSET ?");
 
     statement.BindInt64(1, static_cast<int64_t>(spaceId));
+    // A limit of 0 reads every run: SQLite treats a negative LIMIT as no limit, and the offset is then dropped.
     const int64_t limitValue = limit == 0 ? -1 : static_cast<int64_t>(limit);
     const int64_t offsetValue = limit == 0 ? 0 : static_cast<int64_t>(offset);
     statement.BindInt64(2, limitValue);

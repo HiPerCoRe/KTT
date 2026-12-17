@@ -1,5 +1,4 @@
-// RemoteDatabase: the kernel source code upload (cpp-requirements.md R6) and the automatic upload after a save
-// (R4.1.8, R6.3).
+// RemoteDatabase: the kernel source code upload and the automatic upload after a save.
 
 #include <cstddef>
 #include <exception>
@@ -27,7 +26,7 @@ namespace
 
 using json = nlohmann::json;
 
-// The server's limits for PUT /kernel/{kernel_fingerprint}/code (endpoints.md). Sizes are UTF-8 bytes.
+// The limits of the ktt-db server API for PUT /kernel/{kernel_fingerprint}/code. Sizes are UTF-8 bytes.
 constexpr size_t MinDefinitions = 1;
 constexpr size_t MaxDefinitions = 32;
 constexpr size_t MaxSourceBytes = 1024 * 1024;
@@ -93,6 +92,8 @@ std::optional<size_t> FindInvalidUtf8(const std::string &text)
     return std::nullopt;
 }
 
+// Throws a KttException naming the field, the definition's 0-based position and the byte offset when the text is
+// not valid UTF-8 or contains U+0000.
 void CheckText(const std::string &operation, const size_t position, const std::string &field, const std::string &text)
 {
     const std::string what = "the " + field + " of definition " + std::to_string(position);
