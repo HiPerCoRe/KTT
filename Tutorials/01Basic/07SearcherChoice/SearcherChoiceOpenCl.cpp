@@ -91,8 +91,12 @@ int main(int argc, char** argv)
 
     // The random searcher explores configurations in random order, unlike the deterministic one. 
     // Useful in combination with stop conditions, or at any time when one doesn't want to explore the whole space.
-    tuner.SetSearcher(kernel, std::make_unique<ktt::RandomSearcher>());
-    // Another choice is the Markov chain Monte Carlo searcher (McmcSearcher).
+    // It is also possible to set an RNG seed for the searcher, either through the constructor or through the SetSeed method. 
+    // RandomSearcher will then behave deterministically. For details see documentation for Searcher::SetSeed.
+    tuner.SetSearcher(kernel, std::make_unique<ktt::RandomSearcher>(42));
+    // Another choice is the Markov chain Monte Carlo searcher (McmcSearcher). Seeded MCMC and other more sophisticated
+    // algorithms will not be fully deterministic as they react to kernel performance, which is noisy.
+    // For full determinism see Advanced/SimulatedTuning.
     // tuner.SetSearcher(kernel, std::make_unique<ktt::McmcSearcher>());
     // One can also use the profile-based searcher, which is more complicated to set up.
     // A tutorial for profile-based searcher is currently being developed.
