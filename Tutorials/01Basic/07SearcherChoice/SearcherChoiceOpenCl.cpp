@@ -4,10 +4,6 @@
 // before reading the tutorial's code.
 
 #include "Api/Searcher/McmcSearcher.h"
-#include <chrono>
-#include <iomanip>
-#include <iostream>
-#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
