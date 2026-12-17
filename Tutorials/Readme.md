@@ -1,7 +1,7 @@
 # Tutorials
 
 This folder contains tutorials showcasing various KTT features, sorted by complexity level 
-and the likelyhood of being necessary for a typical project.
+and the likelihood of being necessary for a typical project.
 Each tutorial is a self-contained project. 
 Most are written in multiple versions -- C++ host code with a Cuda/OpenCL kernel, etc.
 
@@ -25,8 +25,6 @@ Showcases basic features that will likely be involved in nearly every project.
 - SearcherChoice: KTT allows one to choose from several pre-defined searchers.
 - AlternateLanguages: Shows that KTT can also be used from Python or JSON scripts.
 
-<!-- perhaps a tutorial specifically about reference kernel/computation -->
-
 ## Intermediate
 Showcases features that are good to know about, but might not be necessary for all projects.
 - KernelLauncher: KTT allows the user to define a custom kernel launcher -- a C++ lambda function that runs on the CPU
@@ -49,9 +47,6 @@ Showcases features that are good to know about, but might not be necessary for a
     outside the scope of this tutorial. Similarly, an actual application will already have its own system for managing the
     compute API. See ComputeApiInitializer in the Advanced tutorials.
 
-<!-- TODO: database stuff;
-           profiling searcher (or move to advanced?) -->
-
 ## Advanced
 Showcases features that are unlikely to be necessary, but possibly useful for more advanced projects. 
 Mostly customization of things usually hidden in KTT's internals.
@@ -72,3 +67,8 @@ Mostly customization of things usually hidden in KTT's internals.
     Has versions with C++ host code for tuning CUDA and OpenCL.
 - PythonInterfaces: Shows that it is possible to pass Python classes
     to KTT, e.g. to define a custom searcher or stop condition.
+
+<!-- TODO: database (intermediate/advanced);
+           profile based searcher (advanced);
+           refinement stage in dynamic tuning (intermediate)
+-->
