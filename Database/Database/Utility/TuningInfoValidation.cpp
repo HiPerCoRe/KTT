@@ -10,7 +10,7 @@ namespace ktt::db
 void ValidateTuningInfo(const TuningInfo &tuningInfo)
 {
     const auto &spaceInfo = tuningInfo.spaceInfo;
-    if (spaceInfo.parameterFingerprint == 0 || spaceInfo.sourceFingerprint == 0 || spaceInfo.spaceFingerprint == 0)
+    if (spaceInfo.parameterFingerprint == 0 || spaceInfo.kernelFingerprint == 0 || spaceInfo.spaceFingerprint == 0)
         throw KttException("Invalid TuningInfo: spaceInfo fingerprints must all be non-zero");
 
     if (tuningInfo.tuner.name.empty() || tuningInfo.tuner.version.empty())
@@ -53,6 +53,14 @@ void ValidateTuningInfo(const TuningInfo &tuningInfo)
             throw KttException("Invalid TuningInfo: C++ device must not set extensions or CUDA compute capabilities");
         break;
     }
+}
+
+void ValidateTuningInfoForSave(const TuningInfo &tuningInfo)
+{
+    ValidateTuningInfo(tuningInfo);
+
+    if (tuningInfo.spaceInfo.benchmarkName.empty())
+        throw KttException("Invalid TuningInfo: spaceInfo.benchmarkName must not be empty");
 }
 
 } // namespace ktt::db

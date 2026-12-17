@@ -10,8 +10,8 @@
 namespace ktt
 {
 
-ScriptConstraint::ScriptConstraint(const std::vector<const KernelParameter*>& parameters, const std::string& script, int order) :
-    KernelConstraint(parameters, order),
+ScriptConstraint::ScriptConstraint(const std::vector<const KernelParameter*>& parameters, const std::string& script) :
+    KernelConstraint(parameters),
     m_Script(script)
 {
 #ifndef KTT_PYTHON

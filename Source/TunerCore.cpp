@@ -429,7 +429,7 @@ ktt::db::TuningInfo TunerCore::GetDatabaseTuningInfo(const KernelId id) const
         {
             spaceInfo.spaceFingerprint = m_TuningRunner->GetConfigurationFingerprint(kernel);
             spaceInfo.parameterFingerprint = FingerprintUtility::GetFingerprintOfParameters(parameters);
-            spaceInfo.sourceFingerprint = FingerprintUtility::GetFingerprintOfDefinitions(sources);
+            spaceInfo.kernelFingerprint = FingerprintUtility::GetFingerprintOfDefinitions(sources);
         }
         s.spaceInfo = spaceInfo;
 
@@ -461,6 +461,20 @@ ktt::db::TuningInfo TunerCore::GetDatabaseTuningInfo(const KernelId id) const
         s.tuner = ktt::db::TunerInfo{"KTT", GetKttVersionString()};
     }
     return s;
+}
+
+std::vector<ktt::db::SourceDefinition> TunerCore::GetKernelSources(const KernelId id) const
+{
+    const auto& kernel = m_KernelManager->GetKernel(id);
+    std::vector<ktt::db::SourceDefinition> sources;
+
+    // The same definitions, in the same order, as the kernel fingerprint in GetDatabaseTuningInfo
+    for (const auto* definition : kernel.GetDefinitions())
+    {
+        sources.push_back(ktt::db::SourceDefinition{definition->GetName(), definition->GetSource()});
+    }
+
+    return sources;
 }
 
 void TunerCore::SaveResults(const std::vector<KernelResult>& results, const std::string& filePath, const OutputFormat format,

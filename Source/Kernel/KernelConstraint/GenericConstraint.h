@@ -8,7 +8,7 @@ namespace ktt
 class GenericConstraint : public KernelConstraint
 {
 public:
-    explicit GenericConstraint(const std::vector<const KernelParameter*>& parameters, GenericConstraintFunction function, const int order);
+    explicit GenericConstraint(const std::vector<const KernelParameter*>& parameters, GenericConstraintFunction function);
 
     bool IsFulfilled(const std::vector<const ParameterValue*>& values) const override;
 
