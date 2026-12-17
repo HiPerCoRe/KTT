@@ -3,10 +3,8 @@
 // at https://github.com/HiPerCoRe/KTT/blob/master/OnboardingGuide.md
 // before reading the tutorial's code.
 
-#include "Api/Output/KernelResult.h"
-#include "Output/OutputFormat.h"
 #include <filesystem>
-#include <iostream>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -99,6 +97,14 @@ int main(int argc, char** argv)
     // searcher and no stop condition and then saving the results -- the results used here were taken from a KernelTuning run).
     // This is mainly useful when developing new searchers, to observe how well it traverses the search space and
     // iterate through different versions without too much waiting.
+
+    // It is possible to set the RNG seed for this searcher, which, together with the static dataset for simulated tuning,
+    // makes sure that the searcher behaves deterministically no matter the algorithm used.
+    // Seeding must be done before the configuration space is generated, for details see documentation for Searcher::SetSeed.
+    // The seed is set either through the constructor or through a setter method.
+    std::unique_ptr<ktt::Searcher> searcher = std::make_unique<ktt::RandomSearcher>(42);
+    searcher->SetSeed(43);
+    tuner.SetSearcher(kernel, std::move(searcher));
     const std::vector<ktt::KernelResult> new_results = tuner.SimulateTuning(kernel, results);
 
     tuner.SaveResults(new_results, "TuningOutput", ktt::OutputFormat::JSON);
