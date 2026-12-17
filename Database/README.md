@@ -17,7 +17,7 @@ The local and the remote database are separate premake5 options. Use either one,
 
 The shared part (`IDatabase.h` and `Utility/`) is built with either option. A local-only build does not link
 libcurl, and a remote-only build leaves out `Local/` and sqlite3. The server host is fixed at build time and defaults
-to the FI MUNI server, `https://supercuda.fi.muni.cz:8443` (reachable only on the FI MUNI VPN). With `KTT_DATABASE`, `Ktt.h` includes the local
+to the FI MUNI server, `https://supercuda.fi.muni.cz:8443`. With `KTT_DATABASE`, `Ktt.h` includes the local
 `Database`; the remote client is included with `#include <Database/Remote/RemoteDatabase.h>`.
 
 ## Source layout
@@ -193,7 +193,7 @@ const ktt::db::RemoteDatabase db2(apiKey);  // API key given by the application
 ```
 
 - **Server:** fixed when KTT is built, not by the application. The default is the FI MUNI server,
-  `https://supercuda.fi.muni.cz:8443`, which is reachable only on the FI MUNI VPN; build with
+  `https://supercuda.fi.muni.cz:8443`; build with
   `--remote-database-host=https://...` for another server, e.g. `https://localhost:8888` for the local development
   backend.
   `RemoteDatabase::GetHost()` returns it. The client appends `/ktt-db/app/...`. The local backend has a self-signed

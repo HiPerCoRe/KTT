@@ -4,7 +4,7 @@
 
 // An end-to-end test of RemoteDatabase with libcurl, which saves results and reads them back over the network. It runs
 // against the ktt-db server this build talks to (RemoteDatabase::GetHost, by default
-// https://supercuda.fi.muni.cz:8443, which needs the FI MUNI VPN; another one is set with the premake option
+// https://supercuda.fi.muni.cz:8443; another one is set with the premake option
 // --remote-database-host). Hidden (run it with: ./Tests "[integration]") and skipped unless KTT_DB_API_KEY is set. The
 // key needs the write permission. KTT_DB_CA_BUNDLE optionally names a CA bundle (PEM) for a server with a self-signed
 // certificate, such as the local development backend. Every run uses new random fingerprints, so it can be repeated
@@ -70,7 +70,7 @@ TEST_CASE("RemoteDatabase saves and reads results on a ktt-db server", "[.integr
         if (message.find("ktt-db request ") != std::string::npos)
         {
             FAIL("Cannot reach the ktt-db server " << ktt::db::RemoteDatabase::GetHost() << ": " << message
-                << "\nYou must be connected to the FI MUNI VPN, or the server is down :D");
+                << "\nCheck your network connection, or the server is down :D");
         }
 
         throw;

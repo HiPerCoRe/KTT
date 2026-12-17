@@ -26,7 +26,7 @@
 #include <Utility/Logger/Logger.h>
 
 #if !defined(KTT_REMOTE_DATABASE_HOST)
-// The ktt-db server of this build. premake sets it from --remote-database-host; the default is the FI MUNI server (needs the FI MUNI VPN).
+// The ktt-db server of this build. premake sets it from --remote-database-host; the default is the FI MUNI server.
 #define KTT_REMOTE_DATABASE_HOST "https://supercuda.fi.muni.cz:8443"
 #endif
 
