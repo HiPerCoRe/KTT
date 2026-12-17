@@ -56,7 +56,7 @@ Mostly customization of things usually hidden in KTT's internals.
 - CustomSearcher: Demonstrates how to implement a basic custom searcher and suggests useful base Searcher methods.
 - SimulatedTuning: One can simulate tuning without actually runing any kernels. This is useful especially when developing a new
     searcher, as simulated tuning is much faster than the real version. Requires a record of results from running every configuration,
-    so timings can be supplied.
+    so timings can be supplied. It is also possible to set the RNG seed for the searcher, which ensures that test runs are deterministic.
 - PreciseMeasurement: Shows the PreciseMeasurementParameters class and its behavior when a power measurement library 
     is not linked.
 - PowerMeasurement: Explains details and caveats for using the above class to measure power consumption of a kernel.
@@ -70,5 +70,5 @@ Mostly customization of things usually hidden in KTT's internals.
 
 <!-- TODO: database (intermediate/advanced);
            profile based searcher (advanced);
-           refinement stage in dynamic tuning (intermediate)
+           refinement stage in dynamic tuning (intermediate);
 -->
