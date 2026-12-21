@@ -26,5 +26,7 @@
 0302CustomStopConditionOpenCl
 0303CustomSearcherOpenCl
 0304SimulatedTuningOpenCl
-0305ComputeApiInitializerCuda
-0305ComputeApiInitializerOpenCl
+0305PreciseMeasurementOpenCl
+0306PowerMeasurementCuda
+0307ComputeApiInitializerCuda
+0307ComputeApiInitializerOpenCl
