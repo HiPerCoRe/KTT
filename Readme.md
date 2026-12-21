@@ -30,7 +30,8 @@ The `Building KTT` section contains detailed instructions on how to perform a bu
 Tutorials
 ---------
 Tutorials are short examples that serve as an introduction to the KTT framework. Each tutorial covers a specific part of
-the API. Most of them are available for OpenCL and CUDA, several also for Vulkan. Tutorials assume that the reader has some
+the API. Nearly all of them are available for OpenCL, several also for CUDA and Vulkan, some are
+CUDA-exclusive due to language-specific features. Tutorials assume that the reader has some
 knowledge about C++ and GPU programming. The list of tutorials, grouped by difficulty and in the recommended reading order,
 is in [Tutorials/Readme.md](Tutorials/Readme.md). The tutorial folders are numbered in that same order.
 
