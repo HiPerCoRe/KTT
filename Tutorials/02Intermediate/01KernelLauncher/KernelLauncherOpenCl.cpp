@@ -1,4 +1,5 @@
-// KTT tutorial demonstrating kernel setup and tuning via KTT
+// KTT tutorial demonstrating how one can use the kernel launcher to split work
+// between GPU and CPU.
 // Users are recommended to start with KTT Introductory guide
 // at https://github.com/HiPerCoRe/KTT/blob/master/OnboardingGuide.md
 // before reading the tutorial's code.
