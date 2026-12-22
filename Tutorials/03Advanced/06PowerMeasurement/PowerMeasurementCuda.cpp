@@ -1,4 +1,4 @@
-// KTT tutorial demonstrating kernel setup and tuning via KTT
+// KTT tutorial demonstrating how to reliably measure a kernel's power consumption.
 // Users are recommended to start with KTT Introductory guide
 // at https://github.com/HiPerCoRe/KTT/blob/master/OnboardingGuide.md
 // before reading the tutorial's code.
