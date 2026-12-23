@@ -91,6 +91,9 @@ int main(int argc, char** argv)
     tuner.AddThreadModifier(kernel, {definition}, ktt::ModifierType::Global, ktt::ModifierDimension::X, "multiply_work_group_size",
         ktt::ModifierAction::Divide);
 
+    // Time unit for reported durations, which are log messages during tuning and durations in saved result files
+    // (JSON, XML). The default is milliseconds. Measured times are not affected: kernel results returned
+    // to the program are always in nanoseconds.
     tuner.SetTimeUnit(ktt::TimeUnit::Microseconds);
 
     // Perform tuning for the specified kernel. This generates multiple versions of the kernel based on provided tuning parameters

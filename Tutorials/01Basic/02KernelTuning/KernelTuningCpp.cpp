@@ -90,6 +90,9 @@ int main(int argc, char** argv)
     // still control them through the kernel source itself: this one is a compile-time switch, read by the #if in the kernel
     // file to choose the OpenMP schedule of the loop.
 
+    // Time unit for reported durations, which are log messages during tuning and durations in saved result files
+    // (JSON, XML). The default is milliseconds. Measured times are not affected: kernel results returned
+    // to the program are always in nanoseconds.
     tuner.SetTimeUnit(ktt::TimeUnit::Microseconds);
 
     // Perform tuning for the specified kernel. This generates multiple versions of the kernel based on provided tuning parameters
