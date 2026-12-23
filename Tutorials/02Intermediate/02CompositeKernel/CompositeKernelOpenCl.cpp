@@ -154,13 +154,13 @@ int main(int argc, char** argv)
     // 3. Keep h_kernel and v_kernel values as the best found, tune the "default" group.
     // Splitting the tuning space like this means that the amount of configurations to explore is decreased greatly
     // (2+3+3 << 2*3*3), but we must be sure the parameters are really independent.
-    tuner.AddParameter(kernel, "WG_SIZE_HORIZONTAL", std::vector<uint64_t>{32, 64, 128}, "h_kernel");
-    tuner.AddParameter(kernel, "WG_SIZE_VERTICAL", std::vector<uint64_t>{32, 64, 128}, "v_kernel");
+    tuner.AddParameter(kernel, "WG_SIZE_X", std::vector<uint64_t>{32, 64, 128}, "h_kernel");
+    tuner.AddParameter(kernel, "WG_SIZE_Y", std::vector<uint64_t>{32, 64, 128}, "v_kernel");
 
     tuner.AddThreadModifier(kernel, {horizontalDefinition}, ktt::ModifierType::Local, ktt::ModifierDimension::X,
-        "WG_SIZE_HORIZONTAL", ktt::ModifierAction::Multiply);
+        "WG_SIZE_X", ktt::ModifierAction::Multiply);
     tuner.AddThreadModifier(kernel, {verticalDefinition}, ktt::ModifierType::Local, ktt::ModifierDimension::X,
-        "WG_SIZE_VERTICAL", ktt::ModifierAction::Multiply);
+        "WG_SIZE_Y", ktt::ModifierAction::Multiply);
 
     tuner.SetTimeUnit(ktt::TimeUnit::Microseconds);
 

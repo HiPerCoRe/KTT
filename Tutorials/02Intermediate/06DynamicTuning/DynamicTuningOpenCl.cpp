@@ -121,12 +121,12 @@ int main(int argc, char** argv)
     tuner.SetTimeUnit(ktt::TimeUnit::Microseconds);
 
     // Tuning space is artificially inflated to make the exploration noticeably long, similar to StopConditions
-    tuner.AddParameter(kernel, "multiply_work_group_size", std::vector<uint64_t>{2, 4, 8, 16, 32, 64, 128, 256, 512});
+    tuner.AddParameter(kernel, "WG_SIZE", std::vector<uint64_t>{2, 4, 8, 16, 32, 64, 128, 256, 512});
     tuner.AddParameter(kernel, "REPETITIONS", std::vector<uint64_t>{250, 500, 1000});
     tuner.AddParameter(kernel, "DUMMY_A", std::vector<uint64_t>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10});
     tuner.AddParameter(kernel, "DUMMY_B", std::vector<uint64_t>{1, 2, 3, 4, 5, 6, 7, 8, 9, 10});
     tuner.AddThreadModifier(kernel, {definition}, ktt::ModifierType::Local, ktt::ModifierDimension::X,
-        "multiply_work_group_size", ktt::ModifierAction::Multiply);
+        "WG_SIZE", ktt::ModifierAction::Multiply);
 
     // Every kernel run of the tuning loop would otherwise log an information message, which would bury the printed
     // statistics.

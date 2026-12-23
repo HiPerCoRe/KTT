@@ -50,8 +50,8 @@ def main():
 
     # Add new kernel parameter. Specify parameter name and possible values. When kernel is tuned, the parameter value is added
     # to the beginning of kernel source as preprocessor definition. E.g., for value of this parameter equal to 32, it is added
-    # as "#define multiply_block_size 32".
-    tuner.AddParameter(kernel, "multiply_block_size", [32, 64, 128, 256])
+    # as "#define BLOCK_SIZE 32".
+    tuner.AddParameter(kernel, "BLOCK_SIZE", [32, 64, 128, 256])
 
     # In this case, the parameter also affects block size. This is specified by adding a thread modifier. ModifierType specifies
     # that parameter affects block size of a kernel, ModifierAction specifies that block size is multiplied by value of the
@@ -59,13 +59,13 @@ def main():
     # to specify which definitions are affected by the modifier. In this case, only one definition is affected. The default block
     # size inside kernel definition was set to one. This means that the block size of the definition is controlled explicitly by
     # value of this parameter. E.g., size of one is multiplied by 32, which means that result size is 32.
-    tuner.AddThreadModifier(kernel, [definition], ktt.ModifierType.Local, ktt.ModifierDimension.X, "multiply_block_size",
+    tuner.AddThreadModifier(kernel, [definition], ktt.ModifierType.Local, ktt.ModifierDimension.X, "BLOCK_SIZE",
         ktt.ModifierAction.Multiply)
 
     # Previously added parameter affects thread block size of kernel. However, when block size is changed, grid size has to be
     # modified as well, so that grid size multiplied by block size remains constant. This means that another modifier which divides
     # grid size has to be added.
-    tuner.AddThreadModifier(kernel, [definition], ktt.ModifierType.Global, ktt.ModifierDimension.X, "multiply_block_size",
+    tuner.AddThreadModifier(kernel, [definition], ktt.ModifierType.Global, ktt.ModifierDimension.X, "BLOCK_SIZE",
         ktt.ModifierAction.Divide)
 
     tuner.SetTimeUnit(ktt.TimeUnit.Microseconds)

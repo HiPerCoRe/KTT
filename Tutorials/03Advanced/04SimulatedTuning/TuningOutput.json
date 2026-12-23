@@ -38,7 +38,7 @@
       ],
       "Configuration": [
         {
-          "Name": "multiply_work_group_size",
+          "Name": "WG_SIZE",
           "Value": 32,
           "ValueType": "UnsignedInt"
         }
@@ -84,7 +84,7 @@
       ],
       "Configuration": [
         {
-          "Name": "multiply_work_group_size",
+          "Name": "WG_SIZE",
           "Value": 64,
           "ValueType": "UnsignedInt"
         }
@@ -130,7 +130,7 @@
       ],
       "Configuration": [
         {
-          "Name": "multiply_work_group_size",
+          "Name": "WG_SIZE",
           "Value": 128,
           "ValueType": "UnsignedInt"
         }
@@ -176,7 +176,7 @@
       ],
       "Configuration": [
         {
-          "Name": "multiply_work_group_size",
+          "Name": "WG_SIZE",
           "Value": 256,
           "ValueType": "UnsignedInt"
         }

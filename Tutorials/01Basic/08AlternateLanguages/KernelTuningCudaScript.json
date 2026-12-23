@@ -2,7 +2,7 @@
   "ConfigurationSpace": {
     "TuningParameters": [
       {
-        "Name": "multiply_block_size",
+        "Name": "BLOCK_SIZE",
         "Type": "uint",
         "Values": "[32, 64, 128, 256]"
       }
@@ -23,10 +23,10 @@
     "KernelFile": "CudaKernel.cu",
     "SharedMemory": 0,
     "GlobalSize": {
-      "X": "1048576 // multiply_block_size"
+      "X": "1048576 // BLOCK_SIZE"
     },
     "LocalSize": {
-      "X": "multiply_block_size"
+      "X": "BLOCK_SIZE"
     },
     "Arguments": [
       {

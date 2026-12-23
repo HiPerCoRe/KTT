@@ -73,8 +73,8 @@ int main(int argc, char** argv)
 
     // Add new kernel parameter. Specify parameter name and possible values. When kernel is tuned, the parameter value is added
     // to the beginning of kernel source as preprocessor definition. E.g., for value of this parameter equal to 32, it is added
-    // as "#define multiply_work_group_size 32".
-    tuner.AddParameter(kernel, "multiply_work_group_size", std::vector<uint64_t>{32, 64, 128, 256});
+    // as "#define WG_SIZE 32".
+    tuner.AddParameter(kernel, "WG_SIZE", std::vector<uint64_t>{32, 64, 128, 256});
 
     // In this case, the parameter also affects work-group size. This is specified by adding a thread modifier. ModifierType specifies
     // that parameter affects work-group size of a kernel, ModifierAction specifies that work-group size is multiplied by value of the
@@ -82,13 +82,13 @@ int main(int argc, char** argv)
     // to specify which definitions are affected by the modifier. In this case, only one definition is affected. The default work-group
     // size inside kernel definition was set to one. This means that the work-group size of the definition is controlled explicitly by
     // value of this parameter. E.g., size of one is multiplied by 32, which means that result size is 32.
-    tuner.AddThreadModifier(kernel, {definition}, ktt::ModifierType::Local, ktt::ModifierDimension::X, "multiply_work_group_size",
+    tuner.AddThreadModifier(kernel, {definition}, ktt::ModifierType::Local, ktt::ModifierDimension::X, "WG_SIZE",
         ktt::ModifierAction::Multiply);
 
     // Previously added parameter affects work-group size of kernel. However, when work-group size is changed, number of work-groups
     // has to be modified as well, so that number of work-groups multiplied by work-group size remains constant. This means that
     // another modifier which divides number of work-groups has to be added.
-    tuner.AddThreadModifier(kernel, {definition}, ktt::ModifierType::Global, ktt::ModifierDimension::X, "multiply_work_group_size",
+    tuner.AddThreadModifier(kernel, {definition}, ktt::ModifierType::Global, ktt::ModifierDimension::X, "WG_SIZE",
         ktt::ModifierAction::Divide);
 
     // Time unit for reported durations, which are log messages during tuning and durations in saved result files

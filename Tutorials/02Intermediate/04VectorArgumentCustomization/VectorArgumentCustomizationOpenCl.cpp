@@ -117,8 +117,8 @@ int main(int argc, char** argv)
         }
     });
 
-    tuner.AddParameter(kernel, "multiply_work_group_size", std::vector<uint64_t>{32, 64, 128, 256});
-    tuner.AddThreadModifier(kernel, {definition}, ktt::ModifierType::Local, ktt::ModifierDimension::X, "multiply_work_group_size",
+    tuner.AddParameter(kernel, "WG_SIZE", std::vector<uint64_t>{32, 64, 128, 256});
+    tuner.AddThreadModifier(kernel, {definition}, ktt::ModifierType::Local, ktt::ModifierDimension::X, "WG_SIZE",
         ktt::ModifierAction::Multiply);
 
     tuner.SetTimeUnit(ktt::TimeUnit::Microseconds);

@@ -89,10 +89,10 @@ int main(int argc, char** argv)
         }
     });
 
-    tuner.AddParameter(kernel, "multiply_block_size", std::vector<uint64_t>{32, 64, 128, 256});
-    tuner.AddThreadModifier(kernel, {definition}, ktt::ModifierType::Local, ktt::ModifierDimension::X, "multiply_block_size",
+    tuner.AddParameter(kernel, "BLOCK_SIZE", std::vector<uint64_t>{32, 64, 128, 256});
+    tuner.AddThreadModifier(kernel, {definition}, ktt::ModifierType::Local, ktt::ModifierDimension::X, "BLOCK_SIZE",
         ktt::ModifierAction::Multiply);
-    tuner.AddThreadModifier(kernel, {definition}, ktt::ModifierType::Global, ktt::ModifierDimension::X, "multiply_block_size",
+    tuner.AddThreadModifier(kernel, {definition}, ktt::ModifierType::Global, ktt::ModifierDimension::X, "BLOCK_SIZE",
         ktt::ModifierAction::Divide);
 
     tuner.SetTimeUnit(ktt::TimeUnit::Microseconds);

@@ -83,10 +83,10 @@ def main():
 
     kernel = tuner.CreateSimpleKernel("Addition", definition)
 
-    tuner.AddParameter(kernel, "multiply_block_size", [32, 64, 128, 256])
-    tuner.AddThreadModifier(kernel, [definition], ktt.ModifierType.Local, ktt.ModifierDimension.X, "multiply_block_size",
+    tuner.AddParameter(kernel, "BLOCK_SIZE", [32, 64, 128, 256])
+    tuner.AddThreadModifier(kernel, [definition], ktt.ModifierType.Local, ktt.ModifierDimension.X, "BLOCK_SIZE",
         ktt.ModifierAction.Multiply)
-    tuner.AddThreadModifier(kernel, [definition], ktt.ModifierType.Global, ktt.ModifierDimension.X, "multiply_block_size",
+    tuner.AddThreadModifier(kernel, [definition], ktt.ModifierType.Global, ktt.ModifierDimension.X, "BLOCK_SIZE",
         ktt.ModifierAction.Divide)
 
     # Make tuner use the searcher implemented in Python.
