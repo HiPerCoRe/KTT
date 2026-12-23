@@ -41,8 +41,10 @@ int main(int argc, char** argv)
 
     const size_t numberOfElements = 1024 * 1024;
     const ktt::DimensionVector ndRangeDimensions(numberOfElements);
-    // Work-group size is initialized to one in this case, it will be controlled with tuning parameter which is added later.
     const ktt::DimensionVector workGroupDimensions;
+    /******************************************************
+        End of identical code
+    ******************************************************/
     
     std::vector<float> input(numberOfElements);
     std::vector<float> result(numberOfElements, 0.0f);
@@ -54,9 +56,6 @@ int main(int argc, char** argv)
     }
 
     ktt::Tuner tuner(platformIndex, deviceIndex, ktt::ComputeApi::OpenCL);
-    /******************************************************
-        End of identical code
-    ******************************************************/
 
     const ktt::KernelDefinitionId definition = tuner.AddKernelDefinitionFromFile("reduce", kernelFile, ndRangeDimensions,
         workGroupDimensions);

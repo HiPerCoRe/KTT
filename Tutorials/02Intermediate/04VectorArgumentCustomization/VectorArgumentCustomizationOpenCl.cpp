@@ -16,6 +16,9 @@ const std::string kernelPrefix = "../";
 
 int main(int argc, char** argv)
 {
+    /******************************************************
+        Beginning of code identical to KernelTuning
+    ******************************************************/
     ktt::PlatformIndex platformIndex = 0;
     ktt::DeviceIndex deviceIndex = 0;
     std::string kernelFile = kernelPrefix + KTT_TUTORIAL_KERNEL_FILE;
@@ -53,6 +56,10 @@ int main(int argc, char** argv)
 
     const ktt::KernelDefinitionId definition = tuner.AddKernelDefinitionFromFile("vectorAddition", kernelFile, ndRangeDimensions,
         workGroupDimensions);
+        
+    /******************************************************
+        End of identical code
+    ******************************************************/
 
     // Argument memory location specifies the memory from which kernel accesses data of the corresponding buffer. You may try
     // changing this setting and observing how it affects kernel computation times (e.g., for Nvidia GPUs, using device memory
