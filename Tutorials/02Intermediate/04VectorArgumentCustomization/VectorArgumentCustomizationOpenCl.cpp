@@ -69,7 +69,7 @@ int main(int argc, char** argv)
     // Argument management type specifies who is responsible for uploading and clearing compute API buffer corresponding to the
     // specified argument. If it is framework, the buffer will be handled automatically. If it is user, the buffer must be managed
     // manually by relevant Tuner methods or inside a kernel launcher. This tutorial only shows the kernel launcher approach.
-    // Tuner method approach is shown in the following tutorials.
+    // Tuner method approach is shown in the KernelRunning and DynamicTuning tutorials.
     constexpr ktt::ArgumentManagementType management = ktt::ArgumentManagementType::User;
 
     // Reference user data flag specifies whether the argument will be copied into internal KTT buffer or accessed directly from
@@ -103,8 +103,8 @@ int main(int argc, char** argv)
             interface.ClearBuffer(bId);
         });
         // An alternative is to call the corresponding Tuner methods before and after each kernel invocation.
-        // That is impossible for offline tuning, but recommended for kernel running or dynamic tuning (see following
-        // tutorials).
+        // That is impossible for offline tuning, but recommended for kernel running or dynamic tuning (see the
+        // KernelRunning and DynamicTuning tutorials).
     }
 
     tuner.SetReferenceComputation(resultId, [&a, &b](void* buffer)

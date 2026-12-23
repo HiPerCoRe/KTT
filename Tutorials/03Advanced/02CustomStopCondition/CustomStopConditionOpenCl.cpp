@@ -120,7 +120,7 @@ int main(int argc, char** argv)
         exp *= 2;
     }
 
-    // Modified from the previous tutorial to make tuning slower, so the effect of stop conditions is visible.
+    // Modified from the StopConditions tutorial to make tuning slower, so the effect of stop conditions is visible.
     tuner.AddParameter(kernel, "multiply_work_group_size", param_values);
     tuner.AddParameter(kernel, "REPETITIONS", std::vector<uint64_t>{2500, 5000, 10000});
     tuner.AddThreadModifier(kernel, {definition}, ktt::ModifierType::Local, ktt::ModifierDimension::X, "multiply_work_group_size",

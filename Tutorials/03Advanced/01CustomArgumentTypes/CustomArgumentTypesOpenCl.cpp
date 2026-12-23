@@ -96,7 +96,7 @@ int main(int argc, char** argv)
     // Set the previously defined function as value comparator.
     tuner.SetValueComparator(dataId, CompareData);
 
-    // Add parameter and thread modifier for the kernel. See the previous tutorial for more information.
+    // Add parameter and thread modifier for the kernel. See the KernelTuning tutorial for more information.
     tuner.AddParameter(kernel, "multiply_work_group_size", std::vector<uint64_t>{32, 64, 128, 256});
     tuner.AddThreadModifier(kernel, {definition}, ktt::ModifierType::Local, ktt::ModifierDimension::X, "multiply_work_group_size",
         ktt::ModifierAction::Multiply);

@@ -65,7 +65,7 @@ int main(int argc, char** argv)
     ktt::ComputeApiInitializer initializer(context, std::vector<ktt::ComputeQueue>{queue});
     auto tunerUnique = std::make_unique<ktt::Tuner>(ktt::ComputeApi::OpenCL, initializer);
 
-    // Utilize the tuner in the same way as in previous tutorials.
+    // Utilize the tuner in the same way as in the KernelTuning tutorial.
     auto& tuner = *tunerUnique;
 
     const ktt::KernelDefinitionId definition = tuner.AddKernelDefinitionFromFile("vectorAddition", kernelFile, ndRangeDimensions,

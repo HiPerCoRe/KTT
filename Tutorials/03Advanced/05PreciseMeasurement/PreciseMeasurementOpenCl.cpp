@@ -89,7 +89,7 @@ int main(int argc, char** argv)
 
     // PreciseMeasurementParameters allows one to measure a kernel multiple times to increase stability.
     // When power consumption measurement is disabled, only the first argument -- minimum measurement time -- is used.
-    // This class is much more useful when measuring power consumption, see next tutorial.
+    // This class is much more useful when measuring power consumption, see the PowerMeasurement tutorial.
     // DCM::Minimum is the default method for backwards compatibility, but Median or Average will likely be better.
     ktt::PreciseMeasurementParameters preciseParams(2000, 20000, 0.005, ktt::DurationCalculationMethod::Median);
 
