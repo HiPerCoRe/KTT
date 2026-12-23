@@ -143,7 +143,7 @@ int main(int argc, char** argv)
         End of identical code
     ******************************************************/
     
-    // We may set the searcher to any implementation that inherits from the abstract Seacher class. An advanced user is relatively
+    // We may set the searcher to any implementation that inherits from the abstract Searcher class. An advanced user is relatively
     // easily able to create their own custom searcher or modify and existing one.
     tuner.SetSearcher(kernel, std::make_unique<EvenFirst>());
 

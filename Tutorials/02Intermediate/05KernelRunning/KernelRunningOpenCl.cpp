@@ -46,7 +46,7 @@ int main(int argc, char** argv)
     std::vector<float> a(numberOfElements);
     std::vector<float> b(numberOfElements);
     std::vector<float> result(numberOfElements, 0.0f);
-    float scalar= 3.0f;
+    float scalar = 3.0f;
 
     for (size_t i = 0; i < numberOfElements; ++i)
     {
@@ -113,7 +113,7 @@ int main(int argc, char** argv)
 
     // It is also possible to download the data after running the kernel. Again, destination size must be greater or
     // equal to buffer size.
-    std::vector<float>result_copy(numberOfElements);
+    std::vector<float> result_copy(numberOfElements);
     tuner.DownloadBuffer(resultId, result_copy.data());
     std::cout << "\nPrinting the first 10 elements from result_copy: \n";
     for (size_t i = 0; i < 10; ++i) 

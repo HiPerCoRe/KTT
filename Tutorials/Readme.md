@@ -54,7 +54,7 @@ Mostly customization of things usually hidden in KTT's internals.
     a user-defined comparison function is used by the tuner to validate results. Has versions with C++ host code for tuning CUDA and OpenCL.
 - CustomStopCondition: Demonstrates a simple custom implementation of a stop condition, should the ones provided by KTT be insufficient.
 - CustomSearcher: Demonstrates how to implement a basic custom searcher and suggests useful base Searcher methods.
-- SimulatedTuning: One can simulate tuning without actually runing any kernels. This is useful especially when developing a new
+- SimulatedTuning: One can simulate tuning without actually running any kernels. This is useful especially when developing a new
     searcher, as simulated tuning is much faster than the real version. Requires a record of results from running every configuration,
     so timings can be supplied. It is also possible to set the RNG seed for the searcher, which ensures that test runs are deterministic.
 - PreciseMeasurement: Shows the PreciseMeasurementParameters class and its behavior when a power measurement library 

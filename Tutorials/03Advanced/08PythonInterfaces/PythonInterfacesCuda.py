@@ -89,7 +89,7 @@ def main():
     tuner.AddThreadModifier(kernel, [definition], ktt.ModifierType.Global, ktt.ModifierDimension.X, "multiply_block_size",
         ktt.ModifierAction.Divide)
 
-    # Make tuner user the searcher implemented in Python.
+    # Make tuner use the searcher implemented in Python.
     tuner.SetSearcher(kernel, PyRandomSearcher())
 
     tuner.SetTimeUnit(ktt.TimeUnit.Microseconds)

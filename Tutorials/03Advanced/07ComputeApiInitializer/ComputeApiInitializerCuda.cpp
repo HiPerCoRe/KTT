@@ -23,7 +23,7 @@ int main(int argc, char** argv)
 
     if (argc >= 2)
     {
-        kernelFile = std::string(argv[2]);
+        kernelFile = std::string(argv[1]);
     }
 
     const size_t numberOfElements = 1024 * 1024;
