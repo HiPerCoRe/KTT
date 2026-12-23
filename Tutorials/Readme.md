@@ -12,7 +12,8 @@ Within each level, the tutorial folders are numbered from 01 in the reading orde
 ## Basic
 Showcases basic features that will likely be involved in nearly every project.
 - TunerInitialization: Basic tuner initialization. Also a sanity check that KTT is working correctly and can access the 
-    accelerator devices.
+    accelerator devices. Enumerates all available platforms and devices for convenience, so valid platform and device indices for the
+    tuner's constructor can be found.
 - KernelTuning: Basic kernel tuning tutorial; shows kernel arguments, reference computation, 
     tuning parameters, thread modifiers, and offline tuning. Has versions with C++ host code for tuning CUDA, OpenCL, Vulkan,
     and C++ kernels.
