@@ -3,11 +3,6 @@
 // at https://github.com/HiPerCoRe/KTT/blob/master/OnboardingGuide.md
 // before reading the tutorial's code.
 
-#include "Api/Searcher/RandomSearcher.h"
-#include "Api/StopCondition/InterruptSignal.h"
-#include "Api/StopCondition/StopCondition.h"
-#include "Api/StopCondition/TuningDuration.h"
-#include "Api/StopCondition/UnionCondition.h"
 #include <cstdint>
 #include <memory>
 #include <string>

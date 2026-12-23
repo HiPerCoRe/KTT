@@ -5,7 +5,6 @@
 // before reading the tutorial's code.
 
 #include <iostream>
-#include <vector>
 
 #include <Ktt.h>
 

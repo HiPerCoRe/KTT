@@ -3,8 +3,6 @@
 // at https://github.com/HiPerCoRe/KTT/blob/master/OnboardingGuide.md
 // before reading the tutorial's code.
 
-#include "Api/Configuration/KernelConfiguration.h"
-#include "Api/Searcher/Searcher.h"
 #include <cstdint>
 #include <cstdlib>
 #include <memory>

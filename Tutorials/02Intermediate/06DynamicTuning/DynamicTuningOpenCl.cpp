@@ -4,10 +4,6 @@
 // at https://github.com/HiPerCoRe/KTT/blob/master/OnboardingGuide.md
 // before reading the tutorial's code.
 
-#include "Api/ComputeInterface.h"
-#include "Api/Output/BufferOutputDescriptor.h"
-#include "Api/Searcher/RandomSearcher.h"
-#include "KernelRunner/ValidationMode.h"
 #include <chrono>
 #include <cstdint>
 #include <fstream>
